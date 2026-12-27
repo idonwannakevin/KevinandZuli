@@ -6,11 +6,24 @@ const pickup=collectionEffects(c)
 let trailTime=-Infinity,follow=0,tail=0
 const hard=chart.difficulty==='hard',windowMs=(chart.windowsMs||[])[3]||180
 // Consecutive eighth notes form a single trace, with independent scoring per turn.
-const links=[],trace={count:0,best:0,complete:0,at:-Infinity}
+const routes=[],links=[],trace={count:0,best:0,complete:0,at:-Infinity}
 if(hard)for(let i=0;i<chart.notes.length;i++){
  const start=i
  while(i+1<chart.notes.length&&chart.notes[i+1].time-chart.notes[i].time<300)i++
- if(i-start>=2)for(let j=start;j<=i;j++)links[j]={start,end:i}
+ if(i-start<2)continue
+ const pts=[[0,0]],steps=chart.notes.slice(start,i+1)
+ const vectors={UP:[0,-1],DOWN:[0,1],LEFT:[-1,0],RIGHT:[1,0]}
+ for(const n of steps){
+  const [x,y]=pts[pts.length-1],[dx,dy]=vectors[n.direction]
+  pts.push([x+dx,y+dy])
+ }
+ const [a,b]=pts[1],[u,v]=pts[2]
+ const clockwise=a*v-b*u>0
+ const cx=Math.min(...pts.map(p=>p[0]))+.5,cy=Math.min(...pts.map(p=>p[1]))+.5
+ const route={start,end:i,steps,first:steps[0].time,last:steps[steps.length-1].time,
+  title:clockwise?'顺时针':'逆时针',points:pts.map(([x,y])=>[(x-cx)*62,(y-cy)*62])}
+ routes.push(route)
+ for(let j=start;j<=i;j++)links[j]=route
 }
 function traceHit(t,finger){
  const group=links[index]
@@ -658,13 +671,6 @@ function draw(t,live){
   c.globalAlpha=1
   if(group&&active.time-t<510){
    const q=Math.min(1,Math.max(0,(active.time-t)/234))
-   const length=group.end-group.start+1
-   const hint=index===group.start?'连滑 ×'+length:trace.count?'连滑 '+trace.count+'/'+length:'接着滑'
-   banner(hint,79,lineY-13,13,rail)
-   if(index<group.end){
-    const y=pos(index+1)
-    banner('下拍',251,y+5,13,rail)
-   }
    for(const side of [-1,1]){
     const x=180+side*(45+25*q)
     for(const pad of [3,0]){
@@ -672,6 +678,62 @@ function draw(t,live){
      poly([[x-side*pad,lineY],[x+side*w,lineY-w],[x+side*w,lineY+w]],pad?outline:rail)
     }
    }
+  }
+  // Music drives the guide even when the player anticipates, misses or releases.
+  const k=routes.findIndex(r=>t>=r.first-1150&&t<r.last+200)
+  if(k>=0){
+   const route=routes[k],next=routes[k+1],{steps,points,first,last}=route
+   const near=next&&next.first-last<740
+   const count=steps.length,preview=t<first
+   let j=0
+   while(j+1<count&&t>=steps[j+1].time)j++
+   const age=t-steps[j].time
+   const span=j+1<count?steps[j+1].time-steps[j].time:180
+   const f=Math.max(0,Math.min(1,age/span))
+   const glow=preview?0:1-smooth(age/130)
+   const light=urban?'#60fff1':'#ffe686',dim=urban?'#7895b2':'#adabd9'
+   c.save();c.translate(65,332)
+   const alpha=smooth((t-first+1150)/108)*(near?1:1-smooth((t-last-125)/75))
+   c.globalAlpha=alpha
+   c.fillStyle=urban?'rgba(9,15,45,.96)':'rgba(55,46,99,.96)'
+   c.beginPath();c.moveTo(-36,-73);c.lineTo(36,-73);c.quadraticCurveTo(51,-73,51,-58)
+   c.lineTo(51,58);c.quadraticCurveTo(51,73,36,73);c.lineTo(-36,73)
+   c.quadraticCurveTo(-51,73,-51,58);c.lineTo(-51,-58);c.quadraticCurveTo(-51,-73,-36,-73);c.fill()
+   text(route.title,0,-49,17,'#fff')
+   function dot(x,y,r,col){
+    c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()
+   }
+   function edge(i,hot){
+    const [x,y]=points[i],[X,Y]=points[i+1]
+    c.save();c.translate(x,y);c.rotate(Math.atan2(Y-y,X-x))
+    c.lineWidth=hot?5:3;c.strokeStyle=hot?light:dim
+    c.beginPath();c.moveTo(0,0);c.lineTo(62,0);c.stroke()
+    c.beginPath();c.moveTo(26,-6);c.lineTo(34,0);c.lineTo(26,6);c.stroke()
+    c.restore()
+   }
+   for(let h=0;h<Math.min(4,count);h++)edge(h,false)
+   edge(j,true)
+   const [x,y]=points[j],[X,Y]=points[j+1]
+   const [dx,dy]=[(X-x)/62,(Y-y)/62]
+   c.save();c.rotate(Math.atan2(dy,dx));c.strokeStyle='#fff';c.lineWidth=5
+   c.beginPath();c.moveTo(-11,0);c.lineTo(11,0);c.moveTo(2,-9);c.lineTo(11,0);c.lineTo(2,9);c.stroke();c.restore()
+   if(preview&&first-t<beatMs){
+    c.strokeStyle=light;c.lineWidth=2
+    c.beginPath();c.arc(x,y,7+9*(first-t)/beatMs,0,Math.PI*2);c.stroke()
+   }
+   if(!preview&&j+1<count){
+    c.strokeStyle=light;c.lineWidth=2
+    c.beginPath();c.arc(X,Y,6+6*(1-f),0,Math.PI*2);c.stroke()
+   }
+   dot(x,y,7+glow*4,light);dot(x,y,4+glow*2,'#192448')
+   dot(x+(X-x)*f,y+(Y-y)*f,4.7,'#fff')
+   for(let h=0;h<count;h++)dot((h-(count-1)/2)*10,47,2.8,h<=j&&!preview?light:dim)
+   const soon=near&&next.first-t<1050
+   const arrows={UP:'↑',DOWN:'↓',LEFT:'←',RIGHT:'→'}
+   const caption=soon?'接'+next.title+' '+arrows[next.steps[0].direction]:
+    preview?'起手 '+arrows[steps[0].direction]+' · '+count+' 拍':(j+1)+' / '+count
+   text(caption,0,65,12,soon?light:'#fff')
+   c.restore()
   }
   if(t>=trace.at&&t-trace.at<350){
    c.globalAlpha=1-smooth((t-trace.at-145)/205)
@@ -697,7 +759,7 @@ function draw(t,live){
   box(17,235,326,111,'#665298','#45336b')
   banner('‹   '+notes.title+'   ›',180,261,17,'#ffefab')
   for(let id=1;id<=4;id++)notes.draw(c,id,66+(id-1)*76,294,.77,urban?cityTones[id]:tones[id])
-  banner(hard?'连线时按住，箭头中心到线转向 · 点此换主题':'音符中心到线时滑动  ·  点此换主题',180,332,12)
+  banner(hard?'看左侧路线，白点到角转向 · 点此换主题':'音符中心到线时滑动  ·  点此换主题',180,332,12)
  }
  const cycle=beat+.5*(distance(first)+distance(second))
  cat.pace(intensity,cycle,charge,launch)
