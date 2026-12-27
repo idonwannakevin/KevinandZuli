@@ -100,7 +100,7 @@ function makeRails(chart,links){
   if(!overlay){
   for(let l=-1;l<=1;l++){
    const x=X(l,line),top=X(l,184),lit=i<a.length&&(gate?l!==0:l===next)
-   c.globalAlpha=urban?.97:.83
+   c.globalAlpha=(urban?.97:.83)*(1-.64*(ui.air||0))
    const col=gate&&l===1?gold:cyan
    const key=ink+col+lit
    if(!paintCache[key]){
@@ -112,11 +112,11 @@ function makeRails(chart,links){
    }
    const {grad,edge}=paintCache[key]
    path([[top-34,180],[top+34,180],[x+46,422],[180+l*106+51,520],[180+l*106-51,520],[x-46,422]],grad,0,true)
-   c.globalAlpha=1
+   c.globalAlpha=1-.83*(ui.air||0)
    for(const side of [-1,1])path([[top+side*34,184],[x+side*46,422],[180+l*106+side*51,490]],edge,1.4)
    c.globalAlpha=lit?.18:.05
    path([[top,201],[x,420]],col,lit?3:1.5)
-   c.globalAlpha=lit?.65:.32
+   c.globalAlpha=(lit?.65:.32)*(1-(ui.air||0))
    for(let k=0;k<4;k++){
     const y=207+(((quiet?0:t/beat)+k)*55%220)
     if(y>404)continue
@@ -256,60 +256,92 @@ function makeRails(chart,links){
    c.fillStyle=color;c.textAlign='center';c.font=weight+' '+z+'px system-ui,sans-serif';c.fillText(value,x,y)
   }
   c.save()
-  const shade=c.createLinearGradient(0,0,0,640)
-  shade.addColorStop(0,'#090e28ef');shade.addColorStop(.35,urban?'#080c2222':'#080c2255')
-  shade.addColorStop(.58,'#0d1632d9');shade.addColorStop(1,'#090e23')
-  c.fillStyle=shade;c.fillRect(0,0,360,640)
-  title(urban?'C L O U D C A T     /     0 7':'C L O U D C A T     /     0 1',180,33,11,cyan)
-  title(selected?'夜 航 救 援':'INSOMNIA',180,86,selected?38:46,white,900)
-  title(selected?'INSOMNIA    /    Craig David    ·    03:27':'Craig David     ·     125.4 BPM     ·     03:27',180,110,13,'#d3daef',550)
-  for(const l of [-1,0,1]){
-   if(!selected&&!multi&&l!==0)continue
-   const x=180+l*103,y=180
-   const color=l===1?gold:cyan
-   c.globalAlpha=.65
-   poly([[180+l*32-14,y],[180+l*32+14,y],[x+45,359],[x-45,359]],ink)
-   c.globalAlpha=.55
-   for(const sign of [-1,1])poly([[180+l*32+sign*14,y],[x+sign*45,359]],color,1)
-   c.globalAlpha=1
-   const step=(beatTime*.5+(l===0?.66:0))%1
-   const u=quiet?.36:step*step
-   const cx=180+l*(32+71*u),cy=y+u*179
-   c.globalAlpha=quiet?.9:Math.min(1,step*5,(1-step)*6)
-   if(l&&selected)rescue.kitten(c,cx,cy,.75+.4*u,l>0?1:0)
-   else if(l)notes.draw(c,l===1?4:3,cx,cy,.49+.33*u,color,.6,quiet)
-   c.globalAlpha=1
-   poly([[x-32,358],[x+32,358]],color,2+bump)
+  const active=selected?0:multi?1:2
+  const ocean=urban?'#09122e':'#192546',lilac='#b1bfde'
+  const wave=quiet?0:Math.sin(t/880)
+  const shade=c.createLinearGradient(0,0,0,338)
+  shade.addColorStop(0,urban?'#090e29':'#223662')
+  shade.addColorStop(.49,urban?'#17245488':'#374f7899')
+  shade.addColorStop(1,ocean)
+  c.fillStyle=shade;c.fillRect(0,0,360,345)
+  function dot(x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
+  function gleam(x,y,r,col){
+   poly([[x,y-r],[x+1,y-1],[x+.68*r,y],[x+1,y+1],[x,y+r],[x-1,y+1],[x-.68*r,y],[x-1,y-1]],col)
+  }
+  for(let i=0;i<42;i++){
+   const x=(i*83+9)%360,y=12+(i*47)%245
+   dot(x,y,i%4?.7:1.25,i%4?'#e2f8ff88':cyan)
+  }
+  for(const [x,y,r] of [[42,61,7],[309,93,9],[91,137,6],[264,179,9],[50,212,6],[297,242,6]])gleam(x,y,r+wave,gold)
+  title('C L O U D C A T     /     R H Y T H M',180,34,10,cyan)
+  title('云 团 夜 航',180,91,39,'#32245e',900)
+  title('云 团 夜 航',180,87,39,'#31bbc8',900)
+  title('云 团 夜 航',180,84,39,white,900)
+  for(const side of [-1,1]){
+   c.save();c.translate(180,0);c.scale(side,1)
+   for(let j=0;j<3;j++){
+    const x=68+j*58,y=278-j*13+wave*3
+    dot(x,y,44+j*4,urban?'#313e71':'#627dad')
+    dot(x+1,y+4,44+j*4,urban?'#222f57':'#52628e')
+   }
+   for(let j=0;j<4;j++)dot(40+j*54,309-j*10,47,ocean)
+   c.restore()
+  }
+  for(const d of [-1,1]){
+   const x=180+d*103,y=216+d*8+wave*d*6
+   poly([[x,y],[x+18*d,y+22],[x+32*d,y+27]],'#b9fff775',2)
+   if(selected){
+    const id=d<0?(rescue.profile.buddy||1)-1:rescue.profile.buddy===2?2:1
+    rescue.kitten(c,x,y,.94,id)
+   }else notes.draw(c,d<0?3:4,x,y,.71,d<0?cyan:gold,0,quiet)
   }
   cat.pace(0,beatTime,0,0)
-  cat.draw(c,180,344,t,1.27,false,urban,!quiet)
-  const active=selected?0:multi?1:2
+  cat.glide(c,180,177+wave*5,t,1.37,urban,.055*wave,wave)
+  c.fillStyle=ocean;c.fillRect(0,310,360,330)
+  btn(16,288,328,74,'#121f3c','#3c5379')
+  for(let j=0;j<7;j++){
+   const h=6+Math.abs(Math.sin((quiet?1:t/420)+j*.71))*(j%2?25:17)
+   c.fillStyle=j===3?gold:cyan;c.fillRect(31+j*5,325-h/2,3,h)
+  }
+  title('Insomnia',127,322,20,white,800)
+  title('Craig David',119,343,13,lilac,500)
+  title('03:27',293,320,16,white)
+  title('125.4 BPM',293,342,11,cyan)
   for(let i=0;i<3;i++){
-   btn(24+i*106,378,100,40,i===active?cyan:ink,i===active?cyan:'#45506e')
-   title(['夜航救援','三轨分岔','经典单轨'][i],74+i*106,403,14,i===active?ink:white)
+   const x=16+i*112
+   btn(x,374,104,40,i===active?cyan:ink,i===active?cyan:'#48597d')
+   title(['夜航救援','三轨分岔','经典单轨'][i],x+52,400,15,i===active?ink:white)
   }
-  if(selected){
-   title('跟拍充能  ·  飞行接猫  ·  护送回家',180,444,15,white)
-   title('全程跟拍不松手，左右躲雷，金色 ↑ 接猫',180,469,13,cyan)
-   btn(24,483,178,32,ink,'#4a577e')
-   title('猫舍 '+rescue.count()+'/6   ·   '+(rescue.companion()||'选择搭档')+'  ›',113,504,13,gold)
-   btn(211,483,125,32,ink,'#4a577e')
-   title('单站速救  46s',273,504,13,cyan)
-  }else{
-  title(multi?'左右换轨，上下原轨。双箭头只选一边。':'单指随处滑动，箭头中心到线时转向。',180,446,14,white)
-  if(multi){
-   title('←  3 命中  +25% 星光',99,474,13,cyan)
-   title('3 Perfect  +2500  →',261,474,13,gold)
-  }else title('连滑时跟着点亮的箭头画圈，无需抬手',180,474,13,cyan)
-  title(best?'个人最佳   '+best+' 分':multi?'8 拍内点亮三轨   +800 分':'困难   ·   '+a.length+' 个音符',180,505,13,'#bfcae0',500)
+  title(['跟拍起飞，带迷路的小猫回家','穿梭三轨，选择充能或高分路线','盯住判定线，跟着鼓点连续转向'][active],180,439,15,white)
+  title(selected?'整曲最佳  '+rescue.profile.best+'/12    ·    单站最佳  '+rescue.profile.shortBest+'/4':(best?'个人最佳  '+best+' 分':'困难  ·  '+a.length+' 个音符'),180,462,13,lilac)
+  btn(16,477,159,38,'#162642','#344b70')
+  rescue.kitten(c,39,497,.61,rescue.profile.buddy-1)
+  title(rescue.companion()?rescue.companion()+' 同行  ›':'选择搭档  ›',109,501,13,gold)
+  btn(184,477,160,38,'#162642','#344b70')
+  title(selected?'单站速救   46s  ›':'玩法指南  ›',264,501,14,cyan)
+  btn(16,525,205,50,cyan,cyan)
+  poly([[42,543],[53,550],[42,557]],ink)
+  title(selected?'整曲救援':'开始挑战',130,557,20,ink,850)
+  btn(231,525,113,50,'#342248','#cb83ba')
+  title('Boss 战',288,556,17,'#ffb9e1')
+  for(let i=0;i<4;i++){
+   if(i)poly([[i*90,596],[i*90,610]],'#425278',1)
+   title(['猫舍 '+rescue.count()+'/6','自动演示','玩法指南','练习设置'][i],45+90*i,608,13,i?white:gold)
   }
-  btn(24,524,193,53,cyan,cyan)
-  title(selected?'整曲救援   ›':'开始挑战   ›',120,558,19,ink)
-  btn(225,524,111,53,'#321e45','#ff97d8')
-  title('Boss 战',280,557,17,'#ffb9e1')
-  title('自动演示',94,611,14,white)
-  title('练习与设置',264,611,14,white)
-  poly([[180,599],[180,613]],'#48526b',1)
+  if(ui.guide){
+   c.fillStyle='#060c20ef';c.fillRect(0,0,360,640)
+   title('玩法指南',180,73,28,white)
+   const tips=[['01   跟着鼓点转向','按住屏幕任意位置，箭头中心到线时','向箭头方向滑一小段。连续转向不用抬手。'],
+    ['02   飞行救援','左右滑躲开红色雷云，金色 ↑ 上滑接猫。','起飞和落地时仍然看同一条判定线。'],
+    ['03   选择路线','双箭头任选一个方向。磁爪能补救漏接，','护盾能挡雷。普通分岔左充能、右加分。'],
+    ['04   护送回家','落地后跟拍送猫回家，Perfect 进度翻倍。','在猫舍选一只搭档，下局救援获得加成。']]
+   tips.forEach(([h,a,b],i)=>{
+    const y=100+i*98
+    btn(15,y,330,89,'#142241','#344b70')
+    title(h,180,y+25,16,cyan);title(a,180,y+51,13,white,500);title(b,180,y+72,13,white,500)
+   })
+   btn(55,518,250,50,cyan,cyan);title('返回首页',180,550,17,ink)
+  }
   c.restore()
  }
  return {home,reset,hit,accept,bot,offset,draw,row,direction,open,gates,stats:()=>({...state})}

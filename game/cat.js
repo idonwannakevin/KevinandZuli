@@ -115,10 +115,42 @@ function createCat(base,bpm=110,nightSkin=null){
   c.closePath();c.clip();c.drawImage(image,40,54,43,31,40,54,43,31)
   c.restore();c.restore();c.restore()
  }
- function draw(c,x,y,ms,scale=1,power=false,quiet=false,cyber=false){
+ // Rotate the whole glider about the harness, independent of the note lanes.
+ function glide(c,x,y,ms,scale,night,roll,flap,spread=1,ground=null){
+  const skin=night&&nightSkin&&nightSkin.width===1024?nightSkin:base
+  c.save();c.translate(x,y);c.rotate(roll);c.scale(scale,scale)
+  const edge=night?'#64f6f8':'#ffe18d'
+  for(const side of [-1,1]){
+   c.save();c.globalAlpha=smooth(spread*2);c.scale(side*(.28+.72*spread),1);c.rotate(.15*flap+.52*(1-spread))
+   function panel(points,col,w){
+    c.beginPath();for(const a of points)c.lineTo(a[0],a[1]);c.closePath()
+    c.lineJoin='round';c.fillStyle=col;c.fill()
+    if(w){c.strokeStyle='#152646';c.lineWidth=w;c.stroke()}
+   }
+   panel([[14,8],[43,4],[76,-15],[65,6],[52,10],[57,11],[47,23],[20,21]],edge,3)
+   panel([[24,12],[51,5],[67,-6],[61,3],[40,13],[50,13],[46,18],[26,18]],night?'#3788bc':'#ec9360')
+   panel([[30,9],[46,5],[69,-9],[60,-1]],'#f4ffff')
+   c.fillStyle='#caffff';c.fillRect(34,21,7,6)
+   panel([[34,26],[41,26],[37,41+flap*4]],'#62ffff88')
+   c.restore()
+  }
+  c.imageSmoothingEnabled=false
+  const cell=ground&&spread<.24?[ground.frame,ground.row]:[3,1]
+  c.drawImage(skin,cell[0]*128,cell[1]*128,128,128,-64,-61,128,128)
+  c.restore()
+ }
+ function draw(c,x,y,ms,scale=1,power=false,quiet=false,cyber=false,air=0,still=false){
   // Map selection controls the outfit independently of optional city effects.
   image=quiet&&nightSkin&&nightSkin.width===1024&&nightSkin.height===768?nightSkin:base
-  const p=pose(ms), age=ms-start, u=age/clipMs
+  const p=pose(ms)
+  if(air>0){
+   const wave=still?0:Math.sin(ms/stride*Math.PI)
+   const roll=p.bank*(still?.22:.43)*air
+   const center=y-45-air*(21+wave*3)+p.y*(1-.82*air)+air*6*p.slide
+   glide(c,x+p.x,center,ms,1-.1*air,quiet,roll,wave,air,p)
+   return
+  }
+  const age=ms-start, u=age/clipMs
   const pi=Math.PI, sin=Math.sin, cos=Math.cos, white='#fffbe6'
   const dot=(x,y,r,col)=>{c.fillStyle=col;c.fillRect(Math.round(x-r),Math.round(y-r),Math.ceil(2*r),Math.ceil(2*r))}
   function glint(x,y,r,col){
@@ -295,6 +327,6 @@ function createCat(base,bpm=110,nightSkin=null){
   }
   c.restore()
  }
- return {play,pose,draw,pace,track:f=>{track=f}}
+ return {play,pose,draw,glide,pace,track:f=>{track=f}}
 }
 if(typeof module!=='undefined')module.exports=createCat

@@ -28,7 +28,7 @@ if(hard)for(let i=0;i<chart.notes.length;i++){
 const rails=(typeof module!=='undefined'?require('./rails.js'):makeRails)(chart,links)
 const hasHome=chart.audio==='full/insomnia.mp3'
 const rescue=hasHome?(typeof module!=='undefined'?require('./rescue.js'):createRescue)(chart,storage,sound):null
-let album=false,selected=hasHome,trip=null,keepMulti=true
+let guide=false,album=false,selected=hasHome,trip=null,keepMulti=true
 let lobby=hasHome
 const bestKey=()=> 'cloudcat.best.insomnia.'+(multi?'rails':'solo')
 const scoreCache={}
@@ -42,20 +42,26 @@ function best(){
 function homeAction(x,y){
  if(panel||!lobby||!hasHome)return ''
  if(album){album=rescue.choose(x,y);return 'handled'}
- if(selected&&y>=479&&y<520){
-  if(x>205)return 'short'
-  album=true;return 'handled'
+ if(guide){if(y>=505)guide=false;return 'handled'}
+ if(y>=582){
+  if(x<86)album=true
+  else if(x<176)return selected?'tour':'auto'
+  else if(x<268)guide=true
+  else lobby=false
+  return 'handled'
  }
- if(y>=372&&y<=425){
+ if(y>=371&&y<423){
   selected=x<130
   if(!selected)setMulti(x<230)
   return 'handled'
  }
- if(y>=516&&y<=582)return x<221?(selected?'rescue':'start'):'boss'
- if(y>582){
-  if(x<180)return selected?'tour':'auto'
-  lobby=false;return 'handled'
+ if(y>=476&&y<518&&x>=16&&x<=344){
+  if(x<180)album=true
+  else if(selected)return 'short'
+  else guide=true
+  return 'handled'
  }
+ if(y>=522&&y<=578&&x>=16&&x<=344)return x<225?(selected?'rescue':'start'):'boss'
  return 'handled'
 }
 let multi=true,modeKey='cloudcat.rails.v1'
@@ -767,6 +773,8 @@ function draw(t,live){
  }
  // End the world transform before drawing any gameplay or HUD coordinates.
  c.restore()
+ const air=trip&&live?trip.lift(t):0,still=urban?!cityFX:!camera
+ if(air)trip.sky(c,t,air,urban,still)
  function banner(str,x,y,size,color='#fff'){
   if(urban){text(str,x,y+1,size,'#0e2031');text(str,x,y,size,color==='#fff5b4'||color==='#fff19a'?'#ff8fd4':'#e2f6ff');return}
   c.font='900 '+size+'px sans-serif';c.textAlign='center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#463877';c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
@@ -774,7 +782,7 @@ function draw(t,live){
  if(hasHome&&lobby&&!live&&!panel){
   if(cat.track)cat.track(null)
   if(album){rescue.album(c,{rect,box,text});return}
-  rails.home(c,t,{urban,cat,notes,multi,selected,rescue,quiet:urban&&!cityFX,best:best(),text})
+  rails.home(c,t,{urban,cat,notes,multi,selected,rescue,guide,quiet:still,best:best(),text})
   return
  }
  if(trip&&panel==='result'){trip.result(c,{text,box,rect,run});return}
@@ -900,7 +908,7 @@ function draw(t,live){
  }
  const lineY=422
  const tri=multi&&live
- const railUI=tri?{urban,trip,line:lineY,notes,colors:urban?cityTones:tones,quiet:urban&&!cityFX,
+ const railUI=tri?{urban,trip,air,line:lineY,notes,colors:urban?cityTones:tones,quiet:urban&&!cityFX,
    marked:battle&&battle.b.hp&&battle.marked,text,linked:links,traceAt:trace.at,delta,age:t-last,
    route:links[index]||routes.find(r=>t>=r.first-1020&&t<r.first)}:null
  if(tri){rails.draw(c,t,index,railUI,false)}else{
@@ -1162,6 +1170,7 @@ function draw(t,live){
    c.globalAlpha=1
   }
  }
+ if(air<.12){
  if(urban){
   if(cityFX&&(live||power)){
    c.save()
@@ -1306,8 +1315,9 @@ function draw(t,live){
   }
   c.restore()
  }
- const rise=trip&&live?trip.wings(c,t,pose,urban&&!cityFX):0
- cat.draw(c,180,594-rise,t,1,power,urban,urban&&cityFX)
+ }
+ cat.draw(c,180,594,t,1,power,urban,urban&&cityFX,air,still)
+ if(air)trip.convoy(c,t,air,pose,still)
  if(trip&&live)trip.caught(c,t,pose,urban&&!cityFX)
  // Carry the actual collected item to the current pack, including during dodges.
  if(urban&&cityFX&&!panel&&notes&&notes.icon){
@@ -1397,7 +1407,7 @@ function draw(t,live){
  }
 
 }
-return {homeAction,inLobby:()=>!!(lobby&&!panel),shortEnd:t=>!!trip&&trip.shortEnd(t),showHome:()=>{album=false;lobby=hasHome},settings:()=>{album=false;lobby=false},setMulti,multi:()=>multi,challenge,battleTap,battleState:()=>battle&&battle.b,defeated:()=>battle&&!battle.b.shield,treasure,huntOver:t=>!!hunt&&t>=32*beatMs,learnRun,precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,rescue:trip?trip.stats():null,rail:multi?rails.stats():null,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
+return {homeAction,inLobby:()=>!!(lobby&&!panel),shortEnd:t=>!!trip&&trip.shortEnd(t),showHome:()=>{guide=false;album=false;lobby=hasHome},settings:()=>{guide=false;album=false;lobby=false},setMulti,multi:()=>multi,challenge,battleTap,battleState:()=>battle&&battle.b,defeated:()=>battle&&!battle.b.shield,treasure,huntOver:t=>!!hunt&&t>=32*beatMs,learnRun,precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,rescue:trip?trip.stats():null,rail:multi?rails.stats():null,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
 }
 if(typeof module!=='undefined')module.exports=scene
 

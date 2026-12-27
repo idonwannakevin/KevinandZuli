@@ -18,16 +18,16 @@ function createRescue(chart,storage,sound){
  function lift(t){
   const b=(t-chart.origin)/beat
   for(const a of starts)if(b>=a-2&&b<a+32){
-   const u=clamp(Math.min((b-a+2)/2,(a+32-b)/1.6))
+   const u=clamp(Math.min((b-a+2)/2,(a+32-b)/1.25))
    return u*u*(3-2*u)
   }
   return 0
  }
- let burst,st,waves,auto,lastMsg,until,committed,wonMask,capture
+ let formation=[],lastFrame=-1,burst,st,waves,auto,lastMsg,until,committed,wonMask,capture
  function start(demo,short=false,seed=Math.floor(Math.random()*4294967296)){
   st={short,buddy:profile.buddy,limit:profile.buddy===1?4:3,need:profile.buddy===4?12:16,stage:-1,beatHits:0,charge:0,fuel:0,saved:[],cargo:[],gear:[],shield:0,magnet:0,
       strikes:0,pulls:0,missed:0,score:0,seed,settled:false}
-  burst=null;auto=demo;until=0;capture=null;wonMask=0;committed=false
+  formation=[];lastFrame=-1;burst=null;auto=demo;until=0;capture=null;wonMask=0;committed=false
   st.flightHits=st.flightPerfect=st.dodges=st.catches=0
   waves=[]
   function rand(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed*n/4294967296)}
@@ -111,20 +111,69 @@ function createRescue(chart,storage,sound){
    }
   }
  }
- function wings(c,t,pose,quiet){
-  const v=lift(t)
-  if(!v)return 0
-  const bob=quiet?0:Math.cos((t-chart.origin)*2*Math.PI/beat)
-  const rise=v*(14+2*bob)
-  c.save();c.translate(180+pose.x,575+pose.y-rise);c.globalAlpha=v
-  for(const d of [-1,1]){
-   c.save();c.scale(d*(.4+.6*v),1)
-   c.fillStyle=ice;c.beginPath();c.moveTo(12,-15);c.lineTo(59,-28-3*bob);c.lineTo(44,-6);c.lineTo(14,0);c.fill()
-   c.fillStyle='#548cc7';c.fillRect(25,-10,18,6)
-   c.fillStyle='#7fffff99';c.fillRect(32,-4,5,14+bob*5);c.restore()
+ // A single cloud silhouette per depth plane keeps the note region low contrast.
+ function sky(c,t,air,urban,quiet){
+  if(!air)return
+  c.save();c.globalAlpha=air
+  const sky=c.createLinearGradient(0,90,0,640)
+  const shades=urban?['#11183300','#1a2246','#243960','#49688c']:['#32407500','#53679b','#708eb8','#b9d9eb']
+  ;[0,.20,.59,1].forEach((v,i)=>sky.addColorStop(v,shades[i]))
+  c.fillStyle=sky;c.fillRect(0,90,360,550)
+  const clock=quiet?0:t/beat
+  const banks=urban?['#293761','#354c75','#466790','#354f79','#243659']:['#738ac1','#92abd3','#b5d1e7','#a0bfdc','#7795c0']
+  for(let j=0;j<5;j++){
+   const r=24+j*9,phase=(clock*(.035+j*.009))%1
+   const y=[247,348,476,562,646][j]+(1-air)*95
+   c.beginPath();c.moveTo(-100,700)
+   for(let i=-4;i<11;i++){
+    const x=180+(i-3+phase*(j%2?1:-1))*r*1.65
+    const h=y+Math.cos(x*.035+j+clock*.23)*r*.28-Math.abs(x-180)*.28
+    c.arc(x,h,r*(1+.1*Math.cos(x*.032+j)),Math.PI,Math.PI*2)
+   }
+   c.lineTo(660,700);c.closePath()
+   c.strokeStyle=urban?'#a2dbff42':'#e8faff87';c.lineWidth=3;c.stroke()
+   c.fillStyle=banks[j];c.fill()
+  }
+  c.globalAlpha=air*.45
+  for(let i=0;i<14;i++){
+   const v=(clock*.087+i*.381)%1,x=180+(i%2?1:-1)*(58+v*122+(i%4)*9)
+   c.fillStyle='#c5f4ff';c.fillRect(x,183+v*v*464,2,2+v*5)
   }
   c.restore()
-  return rise
+ }
+ // Delayed samples of actual lane changes keep followers on the same curve after a miss.
+ function convoy(c,t,air,pose,quiet){
+  if(!air)return
+  const dt=t-lastFrame
+  if(dt<0||dt>400)formation.length=0
+  lastFrame=t
+  if(!formation.length||dt>=12)formation.push({x:pose.x,t})
+  while(formation.length>2&&formation[1].t<t-750)formation.shift()
+  function past(at){
+   let prev=formation[0]
+   for(const cur of formation){
+    if(cur.t>at)return prev===cur?prev.x:prev.x+(cur.x-prev.x)*(at-prev.t)/(cur.t-prev.t)
+    prev=cur
+   }
+   return prev.x
+  }
+  const n=st.cargo.length,join=capture?clamp((t-capture.t-120)/240):1,anchor=past(t-215)*.63
+  for(let j=n-1;j>=0;j--){
+   const age=j===n-1&&capture?t-capture.t:1000
+   const f=clamp((age-180)/160)
+   if(!f)continue
+   const dx=past(t-105-(j%6)*88)
+   const wave=quiet?0:Math.sin(t/beat*Math.PI-j*.75)
+   const row=Math.floor(j/6),col=j%6,size=Math.min(6,n-row*6)
+   const x=180+(row===Math.floor((n-1)/6)?(1-join)*18:0)+anchor+Math.max(-5,Math.min(5,(dx*.63-anchor)*.26))+(col-(size-1)/2)*37
+   const y=585+(n>6?row*21-6:col*3)+wave*2+(1-air)*28
+   c.save();c.globalAlpha=air*f;c.translate(x,y);c.rotate((pose.x-dx)*.0017)
+   c.scale(.73-col*.031,.73-col*.031)
+   for(const d of [-1,1]){
+    c.fillStyle=ice;c.beginPath();c.moveTo(d*10,4);c.lineTo(d*28,-3-3*wave);c.lineTo(d*22,8);c.lineTo(d*11,10);c.fill()
+   }
+   kitten(c,0,0,1,st.cargo[j]);c.restore()
+  }
  }
  function caught(c,t,pose,quiet){
   if(quiet)return
@@ -197,6 +246,7 @@ function createRescue(chart,storage,sound){
   const landing=k>=0&&stamp>starts[k]+28
   const msg=landing&&t>=until?'准备落地  ·  继续跟拍':k<0&&soon?'准备起飞  ·  不松手，继续跟拍':t<until?lastMsg:k>=0?'左右躲雷  ·  金色上滑接猫  ·  其余跟箭头':st.cargo.length?'命中蓄力送回家  ·  Perfect 双倍进度':'跟着箭头滑  ·  Perfect 储存牵引'
   label(msg,180,92,13,t<until||soon||landing?gold:white)
+  c.globalAlpha=1-lift(t)
   for(let j=0;j<Math.min(4,st.cargo.length);j++)kitten(c,29+j*23,133,.51,st.cargo[j],quiet?0:osc*1.3)
   c.restore()
  }
@@ -252,7 +302,7 @@ function createRescue(chart,storage,sound){
   text('整曲最佳 '+profile.best+'/12    ·    单站最佳 '+profile.shortBest+'/4',180,477,13,white)
   box(65,516,230,49,'#90508c');text('返回首页',180,547,17,white)
  }
- return {album,choose,companion:()=>profile.buddy?names[profile.buddy-1]:'',shortEnd:t=>st.short&&t>=clock(96),isShort:()=>st.short,start,offer,wave:i=>waves[i],wings,caught,storm,hit,draw,finish,result,
+ return {album,choose,companion:()=>profile.buddy?names[profile.buddy-1]:'',shortEnd:t=>st.short&&t>=clock(96),isShort:()=>st.short,start,offer,wave:i=>waves[i],lift,sky,convoy,caught,storm,hit,draw,finish,result,
   stats:()=>({...st,saved:st.saved.slice(),cargo:st.cargo.slice()}),count,profile,kitten}
 }
 if(typeof module!=='undefined')module.exports=createRescue

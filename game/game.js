@@ -61,6 +61,7 @@ wx.onTouchStart(e=>{if(!ready||loadingFull||e.touches.length!==1)return
    if(action==='start'||action==='rescue'||action==='short')s.down(x,y,time(e))
    return
   }
+  if(!action&&slot!==4&&recording&&y>=597&&s.idle(time())){select(4);return}
   if(action==='boss'){x=170;y=458}
   else if(s.menu(x,y,time()))return
  }
@@ -100,7 +101,7 @@ audio.onEnded(()=>{if(live){live=false;s.finish()}});audio.onError(finish);wx.on
 img.onload=()=>{ready=true;function frame(){
  if(sync.active()){sync.draw();requestAnimationFrame(frame);return}
  let t=time();if(live){s.update(t);if(s.shortEnd(t)||s.defeated()||s.huntOver(t)){live=false;audio.stop();s.finish()}}s.draw(t,live)
- if(!live&&!s.inLobby()&&s.idle(t)){const c=canvas.getContext('2d');c.fillStyle='#254054';c.fillRect(124,133,112,28);c.fillStyle='white';c.font='bold 14px sans-serif';c.textAlign='center';c.fillText(enabled?'音效 · 开':'音效 · 关',180,152)}
+ if(!live&&!s.inLobby()&&s.idle(t)){const c=canvas.getContext('2d');c.fillStyle='#254054';c.fillRect(124,133,112,28);c.fillStyle='white';c.font='bold 14px sans-serif';c.textAlign='center';c.fillText(enabled?'音效 · 开':'音效 · 关',180,152);if(slot!==4&&recording){c.fillStyle='#172342';c.fillRect(105,600,150,36);c.fillStyle='white';c.fillText('‹  返回首页',180,623)}}
  requestAnimationFrame(frame)
 }frame()}
 img.src='cat.png'
