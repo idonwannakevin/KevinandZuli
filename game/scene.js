@@ -1,6 +1,7 @@
+const swipeStamp=typeof module!=='undefined'?require('./timing.js').gestureTime:gestureTime
 function scene(canvas,img,chart,cat,bg,sound,notes,storage,night){
 const c=canvas.getContext('2d'),names=['RUN','UP','DOWN','LEFT','RIGHT','MISS'],label=['奔跑','跳跃','滑铲','左闪','右闪','失误'],colors=['#fff','#ffcf55','#55e5fc','#bf9aff','#ff95b4','#fff']
-let hit=0,last=-999,index=0,auto=true,grade='',touch=null
+let delta=null,hit=0,last=-999,index=0,auto=true,grade='',touch=null
 const pickup=collectionEffects(c)
 const beatMs=60000/(chart.bpm||110), duration=16*beatMs
 const rules={'PERFECT+':[1000,12],PERFECT:[950,10],GREAT:[750,8],GOOD:[500,5]}
@@ -57,12 +58,12 @@ function menu(x,y,t){
  }
  return false
 }
-function trigger(name,t,g='',offset=0){cat.play(name,t);hit=names.indexOf(name);last=t;grade=g;pickup.add(t,hit,g,notes&&notes.effect,offset);if(sound&&g)sound.play(g)}
+function trigger(name,t,g='',offset=0){delta=auto||!g||name==='MISS'?null:Math.round(offset);cat.play(name,t);hit=names.indexOf(name);last=t;grade=g;pickup.add(t,hit,g,notes&&notes.effect,offset);if(sound&&g)sound.play(g)}
 function reset(a){run=blank();panel="";finished=false;previewEnd=-1;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
  while(index<chart.notes.length){
  const n=chart.notes[index]
- if(t<n.time+(auto?0:181))break
+ if(t<n.time+(auto?0:181+(touch&&t-touch.t<60?55:0)))break
  if(auto)award(n.direction,index%2?'PERFECT+':'PERFECT',n.time)
  trigger(auto?n.direction:'MISS',auto?n.time:t,auto?(index%2?'PERFECT+':'PERFECT'):'MISS');index++
  }
@@ -80,18 +81,20 @@ function input(dir,t,live){
  if(ok)award(dir,g,n.time)
  trigger(ok?dir:'MISS',t,g,t-n.time)
 }
-function down(x,y){touch={x,y}}
+function down(x,y,t){touch={x,y,t}}
 function move(x,y,t,live){if(!touch)return
- const dx=x-touch.x,dy=y-touch.y;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return
+ const dx=x-touch.x,dy=y-touch.y;const dist=Math.max(Math.abs(dx),Math.abs(dy));if(dist<12)return
+ t=swipeStamp(touch,t,dist)
  touch=null;input(Math.abs(dx)>Math.abs(dy)?dx>0?'RIGHT':'LEFT':dy>0?'DOWN':'UP',t,live)}
 function draw(t,live){
+ t=Math.max(0,t)
  c.setTransform(canvas.width/360,0,0,canvas.height/640,0,0)
  function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
  function text(s,x,y,z,col='#393362'){c.fillStyle=col;c.font='bold '+z+'px sans-serif';c.textAlign='center';c.fillText(s,x,y)}
  c.imageSmoothingEnabled=true
  if(bg&&bg.width)c.drawImage(bg,0,0,360,640)
  else rect(0,0,360,640,'#9de2ff')
- const beat=t/beatMs, pulse=1-beat%1
+ const beat=Math.max(0,t)/beatMs, pulse=1-beat%1
  function poly(points,color){c.fillStyle=color;c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fill()}
  function spark(x,y,r,color){
   poly([[x,y-r],[x+r*.27,y-r*.26],[x+r*.82,y],[x+r*.27,y+r*.26],[x,y+r],[x-r*.27,y+r*.26],[x-r*.82,y],[x-r*.27,y-r*.26]],color)
@@ -191,13 +194,32 @@ function draw(t,live){
   banner(power?'结束预览':'星光共鸣预览',260,380,15,'#fff19a')
  }
  if(!live&&!power&&!panel){banner('云团  ·  动作练习',180,73,12);rect(43,85,84,28,'#51408099');rect(233,85,84,28,'#51408099');banner('自动演示',85,106,14);banner('手动试拍',275,106,14)}
+ if(!live&&!panel&&!power){
+  box(129,84,102,31,'#643e87')
+  banner('节奏校准',180,105,14)
+ }
  rect(30,416,300,12,'#514080');rect(30,418,300,8,'#ef9c60');rect(30,420,300,4,'#fffedd')
  for(let x of [30,330]){
   spark(x,422,23,'#473476');spark(x,422,19,'#ffbf47');spark(x,422,11+pulse*5,'#ffffed')
  }
+ if(live){
+  const next=chart.notes[index]
+  if(next){
+   const q=(next.time-t)/beatMs
+   if(q>=0&&q<1){
+    const tint=colors[names.indexOf(next.direction)]
+    for(const side of [-1,1]){
+     const x=180+side*(48+96*q)
+     spark(x,422,13,tint);spark(x,422,7,'#fff')
+    }
+   }
+  }
+  if(delta!==null&&t-last>=0&&t-last<410&&!auto)
+    banner(delta===0?'正中':(delta>0?'晚 ':'早 ')+Math.abs(delta)+' ms',180,473,14)
+ }
  if(live)for(let i=chart.notes.length-1;i>=index;i--){
  const n=chart.notes[i],u=1-(n.time-t)/2000;if(u<0)continue
- const y=422+238*(u-1),w=26+u*54,id=names.indexOf(n.direction)
+ const y=422+238*(u-1)+4*(.48+.52*u),w=26+u*54,id=names.indexOf(n.direction)
  if(notes)notes.draw(c,id,180,y,.48+.52*u,colors[id])
  }
  if(!live&&notes&&!power){

@@ -3,7 +3,7 @@ module.exports={
   "title": "云团 · 晴空小步",
   "audio": "happy.mp3",
   "credit": "“happy tune” — syncopika • https://opengameart.org/content/happy-tune • CC BY 3.0 https://creativecommons.org/licenses/by/3.0/",
-  "changes": "WAV to MP3. Guide mix adds cues.",
+  "changes": "Game mix with original drums, shaker and note accents. Converted to MP3.",
   "durationMs": 63274,
   "bpm": 110,
   "offset": 0,
@@ -134,11 +134,11 @@ module.exports={
       "direction": "RIGHT"
     },
     {
-      "time": 27000,
+      "time": 26727,
       "direction": "UP"
     },
     {
-      "time": 28091,
+      "time": 27818,
       "direction": "DOWN"
     },
     {
@@ -150,11 +150,11 @@ module.exports={
       "direction": "RIGHT"
     },
     {
-      "time": 31364,
+      "time": 31091,
       "direction": "UP"
     },
     {
-      "time": 32455,
+      "time": 32182,
       "direction": "DOWN"
     },
     {
@@ -166,11 +166,11 @@ module.exports={
       "direction": "LEFT"
     },
     {
-      "time": 35727,
+      "time": 35455,
       "direction": "UP"
     },
     {
-      "time": 36818,
+      "time": 36545,
       "direction": "DOWN"
     },
     {
@@ -182,11 +182,11 @@ module.exports={
       "direction": "RIGHT"
     },
     {
-      "time": 40091,
+      "time": 39818,
       "direction": "UP"
     },
     {
-      "time": 41182,
+      "time": 40909,
       "direction": "DOWN"
     },
     {
