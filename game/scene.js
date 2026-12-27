@@ -1,17 +1,69 @@
-function scene(canvas,img,chart,cat,bg,sound,notes){
+function scene(canvas,img,chart,cat,bg,sound,notes,storage){
 const c=canvas.getContext('2d'),names=['RUN','UP','DOWN','LEFT','RIGHT','MISS'],label=['奔跑','跳跃','滑铲','左闪','右闪','失误'],colors=['#fff','#ffcf55','#55e5fc','#bf9aff','#ff95b4','#fff']
 let hit=0,last=-999,index=0,auto=true,grade='',touch=null
 const pickup=collectionEffects(c)
+const beatMs=60000/(chart.bpm||110), duration=16*beatMs
+const rules={'PERFECT+':[1000,12],PERFECT:[950,10],GREAT:[750,8],GOOD:[500,5]}
+const blank=()=>({items:[0,0,0,0],score:0,energy:0,end:-1,bursts:0,bonus:0,total:0})
+let bag=[],run=blank(),panel='',saved=true,finished=false,previewEnd=-1
+const key=()=>'cloudcat.bag.v1.'+(notes?notes.id:'sweets')
+function readBag(strict=false){
+ try{
+  const raw=storage&&storage.get(key())
+  const a=raw&&JSON.parse(raw)
+  if(Array.isArray(a)&&a.length===4&&a.every(n=>Number.isSafeInteger(n)&&n>=0))return a
+  if(raw&&strict)throw Error("invalid bag")
+ }catch(e){if(strict)throw e}
+ return [0,0,0,0]
+}
+function award(direction,g,stamp){
+ const rule=rules[g];if(!rule)return
+ const boosted=run.end>=0&&stamp<=Math.round(run.end)
+ run.items[names.indexOf(direction)-1]++
+ run.total++
+ run.score+=rule[0]*(boosted?2:1)
+ if(boosted){run.bonus+=rule[0];return}
+ run.energy+=rule[1]
+ if(run.energy>=100){
+  run.energy=0;run.bursts++
+  run.end=stamp+duration
+ }
+}
+function finish(){
+ if(finished)return
+ finished=true
+ update(Infinity)
+ if(!auto){
+  try{const counts=readBag(true).map((n,i)=>n+run.items[i])
+  storage.set(key(),JSON.stringify(counts));saved=true}catch(e){saved=false}
+ }
+ panel='result';touch=null;pickup.clear();last=-999;grade='';cat.play('RUN',0)
+}
+function menu(x,y,t){
+ if(panel){
+  if(y>=416&&y<=487){panel='';touch=null}
+  return true
+ }
+ if(y>=352&&y<=401&&x>=24&&x<=336){
+  if(x<180){bag=readBag();panel='bag'}
+  else previewEnd=t<previewEnd?-1:t+duration
+  touch=null
+  return true
+ }
+ return false
+}
 function trigger(name,t,g='',offset=0){cat.play(name,t);hit=names.indexOf(name);last=t;grade=g;pickup.add(t,hit,g,notes&&notes.effect,offset);if(sound&&g)sound.play(g)}
-function reset(a){pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
+function reset(a){run=blank();panel="";finished=false;previewEnd=-1;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
  while(index<chart.notes.length){
  const n=chart.notes[index]
  if(t<n.time+(auto?0:181))break
+ if(auto)award(n.direction,index%2?'PERFECT+':'PERFECT',n.time)
  trigger(auto?n.direction:'MISS',auto?n.time:t,auto?(index%2?'PERFECT+':'PERFECT'):'MISS');index++
  }
 }
 function input(dir,t,live){
+ if(panel)return
  if(!live)return trigger(dir,t)
  if(auto)return
  update(t)
@@ -19,7 +71,9 @@ function input(dir,t,live){
  index++
  const error=Math.abs(n.time-t)
  const ok=n.direction===dir
- trigger(ok?dir:'MISS',t,ok?['PERFECT+','PERFECT','GREAT','GOOD'][chart.windowsMs.findIndex(w=>error<=w)]:'方向错误',t-n.time)
+ const g=ok?['PERFECT+','PERFECT','GREAT','GOOD'][chart.windowsMs.findIndex(w=>error<=w)]:'方向错误'
+ if(ok)award(dir,g,n.time)
+ trigger(ok?dir:'MISS',t,g,t-n.time)
 }
 function down(x,y){touch={x,y}}
 function move(x,y,t,live){if(!touch)return
@@ -55,9 +109,34 @@ function draw(t,live){
   c.font='900 '+size+'px sans-serif';c.textAlign='center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#463877';c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
  }
  banner('晴空小步',180,49,23,'#fff5c9')
- banner(live?(auto?'自动演示':'手动试拍')+'   '+index+' / '+chart.notes.length:'云团  ·  动作练习',180,73,12)
- if(live){rect(93,84,174,5,'#614a94');rect(94,85,172*index/chart.notes.length,3,'#ffed90')}
- else{rect(43,85,84,28,'#51408099');rect(233,85,84,28,'#51408099');banner('自动演示',85,106,14);banner('手动试拍',275,106,14)}
+ const end=live?run.end:previewEnd, remaining=Math.min(duration,Math.max(0,end-t))
+ const power=remaining>0&&!panel, ratio=power?remaining/duration:live?run.energy/100:0
+ const rainbow=['#ff849a','#ffbd58','#fff186','#66fcd6','#74bcff','#cda7ff']
+ function box(x,y,w,h,fill,border='#fff3cf'){
+  rect(x+4,y,w-8,h,border);rect(x,y+4,w,h-8,border)
+  rect(x+5,y+2,w-10,h-4,fill);rect(x+2,y+5,w-4,h-10,fill)
+ }
+ if(live||power){
+  box(29,54,302,56,power?'#5e3989':'#3e346d',power?'#ffe37a':'#bfefff')
+  banner(live?(auto?'演示  ':'')+'背包  '+run.total:'共鸣预览',90,76,13)
+  banner(live?run.score+' 分':'双倍得分',255,76,14,'#ffed9d')
+  rect(44,91,162,9,'#271f50')
+  const width=Math.floor(160*ratio)
+  if(power){
+   for(let i=0;i<6;i++)rect(45+width*i/6,92,width/6,7,rainbow[i])
+  }else rect(45,92,width,7,'#ffda5e')
+  for(let i=1;i<4;i++)rect(44+40*i,91,2,9,'#413569')
+  spark(45+width,95,5+pulse*3,'#fff8be')
+  banner(power?'共鸣 ×2 · '+Math.ceil(remaining/beatMs)+'拍':'星光 '+run.energy+'%',267,100,13,'#fff1a2')
+  if(live){rect(44,113,272,3,'#443171');rect(44,113,272*index/chart.notes.length,3,'#fff5c2')}
+ }
+ if(!live&&!panel){
+  box(27,355,146,38,'#564080')
+  box(187,355,146,38,'#834986')
+  banner('我的背包',100,380,15)
+  banner(power?'结束预览':'星光共鸣预览',260,380,15,'#fff19a')
+ }
+ if(!live&&!power&&!panel){banner('云团  ·  动作练习',180,73,12);rect(43,85,84,28,'#51408099');rect(233,85,84,28,'#51408099');banner('自动演示',85,106,14);banner('手动试拍',275,106,14)}
  rect(30,416,300,12,'#514080');rect(30,418,300,8,'#ef9c60');rect(30,420,300,4,'#fffedd')
  for(let x of [30,330]){
   spark(x,422,23,'#473476');spark(x,422,19,'#ffbf47');spark(x,422,11+pulse*5,'#ffffed')
@@ -138,7 +217,33 @@ function draw(t,live){
    c.globalAlpha=1
   }
  }
- cat.draw(c,180,594,t)
+ if(power){
+  c.save()
+  const strength=Math.min(1,remaining/220,(duration-remaining)/120)
+  c.globalAlpha=.75*strength
+  for(let i=0;i<6;i++){
+   c.beginPath();c.strokeStyle=rainbow[i];c.lineWidth=7
+   for(let j=0;j<=12;j++){
+    const z=j/12
+    c.lineTo(180+pose.x*(1-z*.7)+(i-2.5)*(5+11*z)+z*10*Math.sin(beat*4-z*6),577+pose.y+(70-pose.y)*z)
+   }
+   c.stroke()
+  }
+  c.globalAlpha=strength
+  for(let i=0;i<12;i++){
+   const f=(i/12+beat*.24)%1
+   spark(180+pose.x+(i%2?-1:1)*(36+15*Math.sin(6*f+i)),600+pose.y-f*100,2+4*Math.sin(Math.PI*f),i%3?'#fffac4':'#fff')
+  }
+  c.restore()
+ }
+ cat.draw(c,180,594,t,1,power)
+ if(live&&!power&&run.energy>=25){
+  const [sx,sy]=pickup.anchor(pose)
+  c.save();c.globalAlpha=.35+.4*pulse
+  spark(sx,sy,6+run.energy*.07,'#fff68c')
+  if(run.energy>=75){spark(sx-16,sy-9,4,'#fff');spark(sx+16,sy+6,4,'#fff')}
+  c.restore()
+ }
  pickup.draw(t,pose)
  if(perfect&&age>=0&&age<125){
   const x=180+pose.x*.89,y=558+pose.y+(pose.row===2?17*Math.sin(Math.PI*age/360):0)
@@ -148,9 +253,34 @@ function draw(t,live){
   if(plus)for(let i=0;i<4;i++)spark(x+Math.cos(i*1.57+.4)*(30-20*f),y+Math.sin(i*1.57+.4)*(26-17*f),4,'#fff')
   c.restore()
  }
- banner(label[pose.row],180,622,14)
+ if(!power)banner(label[pose.row],180,622,14)
+ if(panel){
+  const result=panel==='result',counts=result?run.items:bag
+  rect(0,0,360,640,'#20164499')
+  box(20,146,320,342,'#443675','#ffe8a1')
+  banner(result?(auto?'演示结束':'本局收获'):'我的背包',180,188,24,'#ffec92')
+  banner((notes?notes.title:'')+'  ·  共 '+counts.reduce((a,b)=>a+b,0)+' 件',180,216,14)
+  for(let i=0;i<4;i++){
+   const x=72+i*72
+   box(x-31,235,62,85,'#645694','#a398d4')
+   if(notes)notes.icon(c,i,x,263)
+   banner('×'+counts[i],x,306,14)
+  }
+  if(result){
+   banner(run.score+' 分',180,355,23,'#ffef9e')
+   banner('星光共鸣 '+run.bursts+' 次   ·   额外 +'+run.bonus+' 分',180,381,14)
+   banner(auto?'自动演示不计入背包':saved?'已存入本机背包':'无法写入本机，请检查存储空间',180,407,13)
+  }else{
+   banner('手动完成一首歌，收集物就会入包',180,354,14)
+   banner('星光满格后，接下来 16 拍得分翻倍',180,382,14,'#ffea98')
+   banner('切换主题可查看另一组收藏',180,407,13)
+  }
+  box(79,426,202,42,'#90508c')
+  banner('返回练习',180,453,16)
+ }
+
 }
-return {idle:t=>t-last>430,input,trigger,down,move,draw,reset,update}
+return {finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,items:run.items.slice()}),idle:t=>!panel&&t-last>430,input,trigger,down,move,draw,reset,update}
 }
 if(typeof module!=='undefined')module.exports=scene
 
@@ -250,9 +380,12 @@ function collectionEffects(c){
   }
   c.restore()
  }
- function draw(t,pose){
+ function anchor(pose){
   const frame=pose.row*8+pose.frame
-  const X=116+Math.round(pose.x)+anchors[frame][0],Y=488+Math.round(pose.y)+anchors[frame][1]
+  return [116+Math.round(pose.x)+anchors[frame][0],488+Math.round(pose.y)+anchors[frame][1]]
+ }
+ function draw(t,pose){
+  const [X,Y]=anchor(pose)
   for(let i=active.length-1;i>=0;i--){
    const age=t-active[i].t
    if(age<0||age>=472)active.splice(i,1)
@@ -261,5 +394,5 @@ function collectionEffects(c){
  }
  // Local star centers in cat.png, indexed by animation row and frame.
  const anchors=[[62, 70], [62, 69], [63, 70], [62, 71], [62, 70], [62, 69], [61, 70], [62, 71], [62, 69], [62, 69], [62, 68], [62, 66], [62, 67], [62, 69], [62, 68], [62, 68], [62, 73], [62, 81], [62, 84], [62, 86], [62, 87], [62, 85], [62, 80], [62, 72], [60, 70], [58, 71], [56, 70], [54, 69], [54, 70], [55, 71], [58, 70], [60, 69], [64, 70], [66, 71], [69, 70], [70, 69], [70, 70], [68, 71], [66, 70], [64, 69], [62, 72], [64, 75], [61, 75], [60, 76], [64, 77], [63, 76], [60, 74], [62, 71]]
- return {draw,add,clear(){active.length=0}}
+ return {draw,add,anchor,clear(){active.length=0}}
 }

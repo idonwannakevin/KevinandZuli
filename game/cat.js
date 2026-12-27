@@ -8,7 +8,7 @@ function createCat(image){
  const k=Math.sin(t*Math.PI)
  return {row,frame:Math.floor(t*8),x:74*k*((row===4)-(row===3)),y:row===1?-46*k:0}
  }
- function draw(c,x,y,ms,scale=1){
+ function draw(c,x,y,ms,scale=1,power=false){
   const p=pose(ms), age=ms-start, u=age/clips[action][1]
   const pi=Math.PI, sin=Math.sin, cos=Math.cos, white='#fffbe6'
   const dot=(x,y,r,col)=>{c.fillStyle=col;c.fillRect(Math.round(x-r),Math.round(y-r),Math.ceil(2*r),Math.ceil(2*r))}
@@ -105,6 +105,7 @@ function createCat(image){
    ring(27+30*u,6,0,'#ffabb1',2)
   }
   c.restore()
+  if(power){c.shadowColor='#ffef78';c.shadowBlur=15;c.shadowOffsetX=0;c.shadowOffsetY=0}
   sprite(p.frame,p.row,p.x,p.y)
   c.restore()
  }

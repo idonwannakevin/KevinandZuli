@@ -44,6 +44,10 @@ function createNotes(createImage, map){
   c.closePath();c.fillStyle=ink;c.fill()
   c.restore()
  }
- return {draw,next,get effect(){return themes[selected].effect},get title(){return themes[selected].title},get id(){return themes[selected].id}}
+ function icon(c,i,x,y){
+  const theme=themes[selected],img=cache[theme.id]
+  if(theme.ready)c.drawImage(img,img.width*i/4,0,img.width/4,img.height,x-22,y-29,44,58)
+ }
+ return {icon,draw,next,get effect(){return themes[selected].effect},get title(){return themes[selected].title},get id(){return themes[selected].id}}
 }
 if(typeof module!=='undefined')module.exports=createNotes
