@@ -4,6 +4,49 @@ function timing(canvas,read,now,bpm,storage,play,stop){
  let offset=0,mode='',samples=[],finger=null,proposal=null,reason='',persist=true
  let last=0,stamp=0,value=0,anchor=0
  try{offset=Math.max(-240,Math.min(240,Number(storage.get(key))||0))}catch(e){}
+ // Manual A/V sync is independent of gesture latency. Learn only between runs.
+ const learnKey='cloudcat.gestures.v1'
+ const clamp=v=>Math.max(-45,Math.min(45,Math.round(v)))
+ const signed=v=>(v>0?'+':'')+v
+ let enabled=true,bias=[0,0]
+ try{
+  const data=JSON.parse(storage.get(learnKey)||'null')
+  if(data&&data.base===offset&&Array.isArray(data.bias)&&data.bias.length===2&&data.bias.every(Number.isFinite)){
+   bias=data.bias.map(clamp);enabled=data.enabled!==false
+  }
+ }catch(e){}
+ function storeLearning(){
+  try{storage.set(learnKey,JSON.stringify({enabled,bias,base:offset}));return true}
+  catch(e){persist=false;return false}
+ }
+ function profile(){return enabled?bias.slice():[0,0]}
+ function learn(batches){
+  if(!enabled)return '自动校准已关'
+  let valid=false,changed=[]
+  for(let k=0;k<2;k++){
+   const batch=batches[k],min=k?8:12
+   const clean=batch.filter(e=>Math.abs(e.error)<=95)
+   if(clean.length<min||clean.length<batch.length*.7)continue
+   const values=clean.map(e=>e.error),mid=median(values)
+   if(median(values.map(e=>Math.abs(e-mid)))>22)continue
+   if(k&&new Set(clean.map(e=>e.group)).size<2)continue
+   const split=values.length>>1
+   if(Math.abs(median(values.slice(0,split))-median(values.slice(split)))>30)continue
+   valid=true
+   if(Math.abs(mid)<7||values.filter(e=>e*mid>0).length<values.length*.7)continue
+   const step=Math.max(-8,Math.min(8,Math.round(mid*.4)))
+   const next=clamp(bias[k]+step)
+   if(next!==bias[k]){
+    changed.push((k?'连滑':'普通')+signed(next)+' ms')
+    bias[k]=next
+   }
+  }
+  if(changed.length){
+   if(!storeLearning())return '学习结果未能保存'
+   return '下局补偿  '+changed.join('  ')
+  }
+  return valid?'自动校准 · 保持当前补偿':'样本不足或不稳定 · 未调整'
+ }
  function reset(){stamp=now();last=value=anchor=0;finger=null}
  function raw(){
   const n=now(),position=read()
@@ -25,8 +68,9 @@ function timing(canvas,read,now,bpm,storage,play,stop){
   return raw()-(Number.isFinite(age)&&age>=0&&age<=80?age:0)
  }
  function save(v){
+  bias=[0,0]
   offset=Math.max(-240,Math.min(240,Math.round(v)))
-  try{storage.set(key,String(offset));persist=true}catch(e){persist=false}
+  try{storage.set(key,String(offset));persist=true;storeLearning()}catch(e){persist=false}
  }
  function begin(){
   samples=[];proposal=null;mode='listen';reason='';reset();play()
@@ -37,6 +81,11 @@ function timing(canvas,read,now,bpm,storage,play,stop){
    finger=startSwipe(x,y,raw());return
   }
   if(mode==='ready'){
+   if(y>=207&&y<=255&&x>=26&&x<=334){
+    if(x<192)enabled=!enabled
+    else bias=[0,0]
+    storeLearning();return
+   }
    if(y>=326&&y<389){save(offset+(x<120?-10:x>240?10:-offset));return}
    if(y>=402&&y<=469){begin();return}
    if(y>=480&&y<=570){mode='';return}
@@ -87,13 +136,14 @@ function timing(canvas,read,now,bpm,storage,play,stop){
   const ms=v=>(v>0?'+':'')+v+' ms'
   label('✦  节奏校准  ✦',100,24,'#ffe29a')
   if(mode==='ready'){
-   label('先听 4 拍，再跟着鼓声每拍滑一下',160)
-   label('上下交替，连续 12 拍，按住即可转向',189,14,'#d7cffa')
-   label('当前补偿',235,14)
-   label(ms(offset),278,32,'#7df6e1')
-   label('正值让压线和判定一起延后',307,13)
+   label('自动校准 · 局后学习，下局生效',144,16,'#7df6e1')
+   label('普通滑动 '+ms(bias[0])+'   /   连滑转向 '+ms(bias[1]),178,15)
+   btn(enabled?'自动校准 · 开':'自动校准 · 关',30,207,156,enabled?'#386578':'#56488f')
+   btn('清空学习',198,207,132)
+   label('手动音画补偿  '+ms(offset),291,17,'#ffe29a')
+   label('调整手动补偿会清空学习值',315,12,'#d7cffa')
    btn('−10',38,332,79);btn('归零',129,332,102);btn('+10',243,332,79)
-   btn('播放音乐并校准',38,410,284,'#94539c')
+   btn('播放音乐 · 手动校准',38,410,284,'#94539c')
    btn('返回练习',38,491,284)
    if(!persist)label('存储不可用，本次会话有效',576,13)
   }else if(mode==='listen'){
@@ -112,7 +162,7 @@ function timing(canvas,read,now,bpm,storage,play,stop){
   }
   c.restore()
  }
- return {reset,time:age=>sampleTime(age)-offset,open(){mode='ready'},active:()=>!!mode,draw,pointer,move,release(){finger=null},cancel,offset:()=>offset}
+ return {learn,profile,reset,time:age=>sampleTime(age)-offset,open(){mode='ready'},active:()=>!!mode,draw,pointer,move,release(){finger=null},cancel,offset:()=>offset}
 }
 function gestureTime(finger,t,d){
  return Number.isFinite(finger.t)?t-Math.min(55,Math.max(0,t-finger.t))*(1-4/d):t

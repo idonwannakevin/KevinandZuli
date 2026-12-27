@@ -39,7 +39,7 @@ wx.onTouchStart(e=>{if(!ready||e.touches.length!==1)return
  if(!live&&s.canStart(time())&&y>=235&&y<=346&&x>=17&&x<=343){notes.next();return}
  if(!live&&s.idle(time())&&y>130&&y<171&&x>109&&x<251){enabled=sound.toggle();return}
  if(!live&&s.idle(time())&&y>79&&y<121&&x>=129&&x<=231){sync.open();return}
- if(!live&&y>=80&&y<125&&s.canStart(time())){s.reset(x<180);sync.reset();audio.seek(0);audio.play();live=true;return}
+ if(!live&&y>=80&&y<125&&s.canStart(time())){s.reset(x<180,sync);sync.reset();audio.seek(0);audio.play();live=true;return}
  s.down(x,y,time(e))
 })
 function releaseFinger(){if(ready){s.release();sync.release()}}

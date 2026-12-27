@@ -37,6 +37,20 @@ function traceHit(t,finger){
 const beatMs=60000/(chart.bpm||110), duration=16*beatMs
 const rules={'PERFECT+':[1000,12],PERFECT:[950,10],GREAT:[750,8],GOOD:[500,5]}
 const errors=[]
+const expectedTurns=routes.reduce((sum,r)=>sum+r.end-r.start,0)
+let calibration=null,bias=[0,0],batches=[[],[]],report='',learned=false,stray=false
+function turnHeld(){
+ return !!(touch&&links[index]&&index>links[index].start&&trace.count>0)
+}
+function learnRun(){
+ if(!auto&&!learned&&calibration){
+  learned=true
+  // A handful of surviving hits in a mostly missed song is not representative.
+  const possible=[chart.notes.length-expectedTurns,expectedTurns]
+  report=calibration.learn(batches.map((a,i)=>a.length>=possible[i]*.5?a:[]))
+ }
+ return report
+}
 function precision(){
  const a=errors.slice().sort((x,y)=>x-y),n=a.length
  if(!n)return ''
@@ -74,6 +88,7 @@ function finish(){
  finished=true
  clearRush()
  update(Infinity)
+ learnRun()
  if(!auto){
   try{const counts=readBag(true).map((n,i)=>n+run.items[i])
   storage.set(key(),JSON.stringify(counts));saved=true}catch(e){saved=false}
@@ -175,7 +190,11 @@ function clearRush(){
  cueIndex=0
  if(sound&&sound.stopRush)sound.stopRush()
 }
-function reset(a){errors.length=0;trace.count=trace.best=trace.complete=0;trace.at=-Infinity;trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;parcels.length=0;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
+function reset(a,sync){
+ calibration=sync||null
+ bias=calibration&&!a?calibration.profile():[0,0]
+ batches=[[],[]];learned=false;report='';stray=false
+ errors.length=0;trace.count=trace.best=trace.complete=0;trace.at=-Infinity;trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;parcels.length=0;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
  while(!finished&&cueIndex<cues.length&&t>=cues[cueIndex][0]){
   const [stamp,name]=cues[cueIndex++],late=t-stamp
@@ -184,10 +203,12 @@ function update(t){
  }
  while(index<chart.notes.length){
  const n=chart.notes[index]
- if(t<n.time+(auto?0:windowMs+1+(touch&&touch.pending&&t-touch.last<48&&t-touch.t<185?90:0)))break
+ // Give a delayed swipe time to arrive without expiring an unadjusted key input early.
+ const wait=touch?Math.max(0,bias[turnHeld()?1:0]):0
+ if(t<n.time+(auto?0:windowMs+wait+1+(touch&&touch.pending&&t-touch.last<48&&t-touch.t<185?90:0)))break
  if(auto)award(n.direction,index%2?'PERFECT+':'PERFECT',n.time)
  if(auto)traceHit(n.time)
- else{trace.count=0;chain=0;previousPerfect=-Infinity}
+ else{trace.count=0;chain=0;previousPerfect=-Infinity;stray=false}
  trigger(auto?n.direction:'MISS',auto?n.time:t,auto?(index%2?'PERFECT+':'PERFECT'):'MISS')
  index++
  }
@@ -197,24 +218,31 @@ function input(dir,t,live,finger=false){
  if(!live)return trigger(dir,t)
  if(auto)return
  update(t)
- const n=chart.notes[index];if(!n||Math.abs(n.time-t)>windowMs)return
- // Ignore stray turns. A correction still has to land in the original window.
- if(dir!==n.direction)return
- errors.push(t-n.time)
- const error=Math.abs(n.time-t)
+ const n=chart.notes[index];if(!n)return
+ const kind=turnHeld()?1:0
+ const residual=t-n.time-(finger?bias[kind]:0)
+ if(Math.abs(residual)>windowMs)return
+ if(dir!==n.direction){stray=true;return}
+ // Exclude corrections, taps inside a broken chain and non-gesture inputs.
+ if(finger&&!stray&&(kind||!links[index]||index===links[index].start)){
+  batches[kind].push({error:residual,group:links[index]&&links[index].start})
+ }
+ stray=false
+ errors.push(residual)
+ const error=Math.abs(residual)
  const g=['PERFECT+','PERFECT','GREAT','GOOD'][chart.windowsMs.findIndex(w=>error<=w)]
  traceHit(t,finger)
  award(dir,g,n.time)
  if(g==="PERFECT"||g==="PERFECT+")buzz(t,false)
  else chain=0
- trigger(dir,t,g,t-n.time)
+ trigger(dir,t,g,residual)
  index++
 }
 function down(x,y,t){trace.count=0;touch=swipeTools.startSwipe(x,y,t)}
 function release(){touch=null;trace.count=0}
 function move(x,y,t,live){
  if(!touch)return
- const linked=live&&links[index]&&index>links[index].start&&trace.count>0
+ const linked=live&&turnHeld()
  const hit=swipeTools.trackSwipe(touch,x,y,t,linked)
  if(hit)input(hit.dir,hit.at,live,true)
 }
@@ -1088,7 +1116,11 @@ function draw(t,live){
   if(result){
    banner(run.score+' 分'+(hard?'   ·   连滑完成 '+trace.complete+' 组':''),180,355,hard?17:23,'#ffef9e')
    banner('星光共鸣 '+run.bursts+' 次   ·   额外 +'+run.bonus+' 分',180,381,14)
-   if(!auto&&errors.length)banner(precision(),180,503,14)
+   if(!auto&&errors.length){
+    box(20,484,320,64,'#443675','#ffe8a1')
+    banner(precision(),180,509,14)
+    if(report)banner(report,180,533,13,'#ffec92')
+   }
    banner(auto?'自动演示不计入背包':saved?'已存入本机背包':'无法写入本机，请检查存储空间',180,407,13)
   }else{
    banner('手动完成一首歌，收集物就会入包',180,354,14)
@@ -1100,7 +1132,7 @@ function draw(t,live){
  }
 
 }
-return {precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
+return {learnRun,precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
 }
 if(typeof module!=='undefined')module.exports=scene
 
