@@ -113,7 +113,7 @@ function treasure(){
   previous=lane
   const other=(lane+1+Math.floor(Math.random()*2))%3
   const twice=Math.floor(Math.random()*2)
-  rows.push({time:(4+i*2)*beatMs,items:pair.map((id,k)=>({id,lane:k?other:lane,n:twice===k?2:1}))})
+  rows.push({time:(chart.origin||0)+(4+i*2)*beatMs,items:pair.map((id,k)=>({id,lane:k?other:lane,n:twice===k?2:1}))})
  }
  hunt={rows,lane:1,x:180,active:false,drag:false,at:-999,kind:-1,streak:0,sets:0,msg:'',stamp:0}
 }
@@ -265,10 +265,10 @@ function trigger(name,t,g='',offset=0){
 }
 // Use the visual drop markers and the same calibrated transport as the notes.
 const neon=chart.audio==='neon.mp3'||chart.audio==='trace.mp3'
-const first=neon?32:16,second=neon?96:80
+const origin=chart.origin||0,[first,second]=chart.drops||(neon?[32,96]:[16,80])
 const cues=[]
 for(const beat of [first,second]){
- cues.push([(beat-1)*beatMs,neon?'RISE128':'RISE110'],[beat*beatMs,'WIND'])
+ cues.push([origin+(beat-1)*beatMs,neon||chart.insomnia?'RISE128':'RISE110'],[origin+beat*beatMs,'WIND'])
 }
 let cueIndex=0
 function clearRush(){
@@ -352,7 +352,7 @@ function draw(t,live){
  function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
  function text(s,x,y,z,col='#393362'){c.fillStyle=col;c.font='bold '+z+'px sans-serif';c.textAlign='center';c.fillText(s,x,y)}
  c.imageSmoothingEnabled=true
- const beat=Math.max(0,t)/beatMs, pulse=1-beat%1
+ const beat=Math.max(0,t-origin)/beatMs, pulse=1-beat%1
  function poly(points,color){c.fillStyle=color;c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fill()}
  function spark(x,y,r,color){
   poly([[x,y-r],[x+r*.27,y-r*.26],[x+r*.82,y],[x+r*.27,y+r*.26],[x,y+r],[x-r*.27,y+r*.26],[x-r*.82,y],[x-r*.27,y-r*.26]],color)
@@ -383,7 +383,7 @@ function draw(t,live){
  // One smooth impulse per kick. No camera movement in breaks without a kick.
  const envelope=phase<.10?smooth(phase/.10):1-smooth((phase-.10)/.68)
  // The drop follows the song clock even if the player hits early, late or misses.
- const dropMs=live?t-(beat<second-2?first:second)*beatMs:Infinity
+ const dropMs=live?t-origin-(beat<second-2?first:second)*beatMs:Infinity
  const charge=smooth((dropMs/beatMs+1)/.82)*(1-smooth(dropMs/64))
  const launch=smooth(dropMs/78)*(1-smooth((dropMs-78)/226))
  const burst=dropMs>=0&&dropMs<320
@@ -702,7 +702,7 @@ function draw(t,live){
   if(urban){text(str,x,y+1,size,'#0e2031');text(str,x,y,size,color==='#fff5b4'||color==='#fff19a'?'#ff8fd4':'#e2f6ff');return}
   c.font='900 '+size+'px sans-serif';c.textAlign='center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#463877';c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
  }
- if(!battle||!live)banner(battle?'夜翼挑战':hunt&&panel?'星轨寻宝':power?'✦ 星光共鸣 ✦':hard?'霓虹跃迁 · 困难':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
+ if(!battle||!live)banner(battle?'夜翼挑战':hunt&&panel?'星轨寻宝':power?'✦ 星光共鸣 ✦':chart.insomnia?chart.title:hard?'霓虹跃迁 · 困难':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
  function box(x,y,w,h,fill,border='#fff3cf'){
   if(urban){
    const active=fill==='#a53766'||fill==='#834986'||fill==='#90508c'
@@ -792,9 +792,9 @@ function draw(t,live){
  }
  if(!live&&!panel&&!power){
   box(16,179,202,42,'#514080')
-  banner('切歌  ·  '+(chart.bpm===128?'霓虹跃迁':'晴空小步')+'  '+chart.bpm,117,205,15,'#fff6b8')
+  banner(chart.insomnia?(chart.audio==='pulse.mp3'?'切歌 · Insomnia 鼓点':'切歌 · Insomnia 原曲'):'切歌  ·  '+(chart.bpm===128?'霓虹跃迁':'晴空小步')+'  '+chart.bpm,117,205,15,'#fff6b8')
   box(224,179,120,42,hard?'#a53766':'#514080')
-  banner(chart.bpm===128?(hard?'困难  144  ⇄':'普通  89  ⇄'):'普通  74',284,205,15,'#fff5b4')
+  banner(chart.insomnia?'困难  '+chart.notes.length:chart.bpm===128?(hard?'困难  144  ⇄':'普通  89  ⇄'):'普通  74',284,205,15,'#fff5b4')
   box(27,355,146,38,'#564080')
   box(187,355,146,38,'#834986')
   banner('我的背包',100,380,15)

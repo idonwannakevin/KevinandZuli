@@ -1,1 +1,1 @@
-{"compileType":"game","appid":"touristappid","projectname":"cloudcat","setting":{"es6":true}}
+{"compileType": "game", "appid": "touristappid", "projectname": "cloudcat", "setting": {"es6": true}, "packOptions": {"ignore": [{"type": "file", "value": "index.html"}, {"type": "file", "value": "normal.json"}, {"type": "file", "value": "neon.json"}, {"type": "file", "value": "insomnia.json"}, {"type": "file", "value": "hard.json"}, {"type": "file", "value": "trace.mp3"}, {"type": "file", "value": "说明.txt"}]}}

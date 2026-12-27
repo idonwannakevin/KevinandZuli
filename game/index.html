@@ -3,14 +3,17 @@
 <main><canvas width=720 height=1280></canvas>
 <nav><button style="color:#ffb4db" onclick="fight()">Boss 战</button><button onclick="start(false,false,true)">寻宝</button><button style="background:#79f4e3;color:#121330" onclick="shortRun(false)">连滑试打</button><button onclick="shortRun(true)">连滑示范</button></nav>
 <nav><button data-d=LEFT>← 左闪</button><button data-d=UP>↑ 跳跃</button><button data-d=DOWN>↓ 滑铲</button><button data-d=RIGHT>→ 右闪</button><button data-d=MISS>失误</button></nav>
-<nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip?v=42">下载源码</a></nav>
+<nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip?v=43">下载源码</a></nav>
 <nav><button onclick="previewHit(false)">PERFECT</button><button onclick="previewHit(true)">PERFECT+</button><button onclick="this.textContent=sound.toggle()?'音效 · 开':'音效 · 关'">音效 · 开</button></nav>
+<nav><button onclick="practiceSong()">鼓点练习</button><button onclick="recording.click()">导入原曲</button><button id=saveMap onclick="saveSong()">导出谱面</button></nav>
+<input hidden id=recording type=file accept="audio/*,.mp3,.m4a,.wav">
+<small>Craig David · Insomnia　自制鼓点伴奏 / 原曲仅本机读取</small>
 <p id=tip>先看左侧路线，白点到角时按中央箭头转向。</p>
 <small>happy tune · syncopika · CC BY 3.0 · <a href="说明.txt">署名与说明</a></small></main>
-<script src=timing.js?v=42></script><script src=themes.js?v=42></script><script src=sound.js?v=42></script><script src=cat.js?v=42></script><script src=boss.js?v=42></script><script src=scene.js?v=42></script><script>
+<script src=insomnia.js?v=43></script><script src=timing.js?v=43></script><script src=themes.js?v=43></script><script src=sound.js?v=43></script><script src=cat.js?v=43></script><script src=boss.js?v=43></script><script src=scene.js?v=43></script><script>
 const cv=document.querySelector('canvas'),img=new Image(),music=new Audio()
-const nightSkin=new Image();nightSkin.src="cat-night.png?v=42"
-const city=new Image();city.src="city.jpg?v=42"
+const nightSkin=new Image();nightSkin.src="cat-night.png?v=43"
+const city=new Image();city.src="city.jpg?v=43"
 const bg=new Image();bg.src='day.jpg'
 const night=new Image();night.src='night.jpg'
 const sound=createSound(null,music)
@@ -47,17 +50,49 @@ music.onended=()=>{
  }else{live=false;s.finish();tip.textContent="本局结束 · 返回练习可重新挑战"}
 }
 function frame(){if(sync.active()){sync.draw();requestAnimationFrame(frame);return}const t=time();if(live){s.update(t);if(s.defeated()){live=false;music.pause();s.finish();tip.textContent="护盾耗尽，返回练习再战"}else if(s.huntOver(t)){live=false;music.pause();s.finish();tip.textContent="寻宝结束 · 返回练习可重新抽取路线"}}s.draw(t,live);requestAnimationFrame(frame)}
-let maps,slot=0
+let maps,slot=0,localAudio,loadingSong=false
+const recording=document.getElementById('recording')
+function practiceSong(){
+ if(!s)return
+ stopDemo();select(3);start(false)
+ tip.textContent='Insomnia · 30 秒自制节拍伴奏 · 先听四拍'
+}
+recording.onchange=async()=>{
+ const file=recording.files[0];recording.value=''
+ if(!file||!s||loadingSong)return
+ loadingSong=true
+ stopDemo();tip.textContent='正在本机分析底鼓和前奏…'
+ try{
+  const ctx=new OfflineAudioContext(1,1,12000)
+  const buffer=await ctx.decodeAudioData(await file.arrayBuffer())
+  const {bpm,origin}=insomniaFit(buffer.getChannelData(0),buffer.sampleRate)
+  const chart=insomniaChart(Math.round(buffer.duration*1000),bpm,origin,'insomnia.'+file.name.split('.').pop().toLowerCase())
+  stopDemo()
+  if(localAudio)URL.revokeObjectURL(localAudio)
+  localAudio=URL.createObjectURL(file)
+  maps[4]=chart;select(4)
+  tip.textContent='本地 Insomnia · '+bpm+' BPM · '+chart.notes.length+' 音符 · 点手动试拍或 Boss 战'
+ }catch(e){tip.textContent=e.name==='Error'?e.message:'无法解码，请选择 MP3 或 WAV 文件'}
+ finally{loadingSong=false}
+}
+async function saveSong(){
+ const chart=maps[4]||await fetch('insomnia.json?v=43').then(r=>r.json())
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob(['module.exports='+JSON.stringify(chart)],{type:'text/javascript'}))
+ a.download='recording.js';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+ tip.textContent=maps[4]?'已导出本地录音对应的整谱':'已导出 125.4 BPM 整谱模板，导入原曲后可导出校准版'
+}
 function select(i,short=false){
  excerpt=short
  slot=i
  const map=short?{...maps[2],audio:'trace.mp3',notes:maps[2].notes.filter(n=>n.time>=52500&&n.time<56250)}:maps[i]
- music.src=map.audio+'?v=42'
- sync=timing(cv,()=>music.currentTime*1000,()=>performance.now(),map.bpm,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},()=>{music.currentTime=0;music.play().catch(()=>{sync.cancel();tip.textContent='音乐加载失败，请重试'})},()=>music.pause());notes=notes||createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img,map.bpm,nightSkin),bg,sound,notes,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},night,city);}
+ music.src=i===4?localAudio:map.audio+'?v=43'
+ sync=timing(cv,()=>music.currentTime*1000,()=>performance.now(),map.bpm,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},()=>{music.currentTime=0;music.play().catch(()=>{sync.cancel();tip.textContent='音乐加载失败，请重试'})},()=>music.pause(),map.origin);notes=notes||createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img,map.bpm,nightSkin),bg,sound,notes,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},night,city);}
 img.onload=async()=>{
- maps=await Promise.all(['neon.json','normal.json','hard.json'].map(file=>fetch(file+'?v=42').then(r=>r.json())))
- select(2);frame()
-};img.src='cat.png?v=42'
+ maps=await Promise.all(['neon.json','normal.json','hard.json'].map(file=>fetch(file+'?v=43').then(r=>r.json())))
+ maps.push(insomniaChart())
+ select(location.search.includes('insomnia')?3:2);frame()
+};img.src='cat.png?v=43'
 document.querySelectorAll('[data-d]').forEach(b=>b.onpointerdown=e=>{if(sync?.active())return;if(b.dataset.d==='MISS'&&live)return;s?.input(b.dataset.d,time(e),live)})
 onkeydown=e=>{if(!sync?.active()&&!e.repeat&&e.key.startsWith('Arrow')){e.preventDefault();s?.input(e.key.slice(5).toUpperCase(),time(e),live)}}
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{
@@ -77,8 +112,8 @@ cv.onpointerdown=e=>{
  if(!live&&s.canStart(time())&&x>=108&&x<=233&&y>=437&&y<=482){fight();return}
  if(!live&&s.canStart(time())&&y>=437&&y<=482&&x>=234&&x<=352){start(false,false,true);return}
  if(!live&&s.canStart(time())&&y>=175&&y<=225&&x>=16&&x<=344){
-  if(x<=218)select(slot===1?2:1)
-  else if(x>=224&&slot!==1)select(slot===2?0:2)
+  if(x<=218)select(slot===1?2:slot===3&&maps[4]?4:slot>=3?1:3)
+  else if(x>=224&&slot!==1&&slot<3)select(slot===2?0:2)
   return
  }
  if(!live&&s.canStart(time())&&y>=235&&y<=346&&x>=17&&x<=343){notes?.next();return}

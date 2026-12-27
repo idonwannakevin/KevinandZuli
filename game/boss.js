@@ -1,7 +1,7 @@
 // Music encounters observe resolved notes. They never score a gesture themselves.
 function createBattle(chart,transport){
  const beat=60000/chart.bpm,notes=chart.notes
- const cuts=chart.difficulty==='hard'?[18047,40547]:chart.bpm===128?[17812,40312]:[17455,39818]
+ const cuts=chart.cuts|| (chart.difficulty==='hard'?[18047,40547]:chart.bpm===128?[17812,40312]:[17455,39818])
  const stops=cuts.map(time=>time+290)
  const skills=[
   ['脉冲利爪','每次命中额外造成 1 点伤害'],

@@ -1,5 +1,5 @@
 // The same audio file, playback API and gesture timestamp are used in both modes.
-function timing(canvas,read,now,bpm,storage,play,stop){
+function timing(canvas,read,now,bpm,storage,play,stop,origin=0){
  const key='cloudcat.sync.v1',beat=60000/bpm
  let offset=0,mode='',samples=[],finger=null,proposal=null,reason='',persist=true
  let last=0,stamp=0,value=0,anchor=0
@@ -103,7 +103,7 @@ function timing(canvas,read,now,bpm,storage,play,stop){
   if(!finger||mode!=='listen')return
   const hit=trackSwipe(finger,x,y,sampleTime(age))
   if(!hit)return
-  const at=hit.at
+  const at=hit.at-origin
   const i=Math.round(at/beat)
   if(i>=4&&i<16&&samples[i]===undefined)samples[i]=at-i*beat
  }
@@ -123,7 +123,7 @@ function timing(canvas,read,now,bpm,storage,play,stop){
  function cancel(){if(mode==='listen')stop();mode='';reset()}
  function draw(){
   const t=mode==='listen'?raw():0
-  if(mode==='listen'&&t>=16*beat)result()
+  if(mode==='listen'&&t>=origin+16*beat)result()
   const c=canvas.getContext('2d')
   c.save();c.setTransform(canvas.width/360,0,0,canvas.height/640,0,0)
   c.fillStyle='#211c49';c.fillRect(0,0,360,640)
@@ -147,7 +147,7 @@ function timing(canvas,read,now,bpm,storage,play,stop){
    btn('返回练习',38,491,284)
    if(!persist)label('存储不可用，本次会话有效',576,13)
   }else if(mode==='listen'){
-   label(t<beat*3.5?'先听 4 拍':'跟着鼓声，每拍滑一下',205,21)
+   label(t<origin+beat*3.5?'先听 4 拍':'跟着鼓声，每拍滑一下',205,21)
    label('上下交替滑动，无需抬手',249,15,'#e1d8ff')
    label(samples.filter(Number.isFinite).length+' / 12',332,36,'#ffe49e')
    label('按声音滑，不用看屏幕',384)

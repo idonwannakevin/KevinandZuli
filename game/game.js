@@ -1,4 +1,6 @@
-const make=require('./cat.js'),scene=require('./scene.js'),songs=[require('./neon.js'),require('./chart.js'),require('./hard.js')]
+const make=require('./cat.js'),scene=require('./scene.js'),songs=[require('./neon.js'),require('./chart.js'),require('./hard.js'),require('./insomnia.js').insomniaChart()]
+const recording=require('./recording.js')
+if(recording)songs.push(recording)
 const canvas=wx.createCanvas(),img=wx.createImage(),audio=wx.createInnerAudioContext()
 const info=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync()
 canvas.width=720;canvas.height=1280
@@ -15,7 +17,7 @@ function select(i){
  const chart=songs[slot]
  audio.src=chart.audio
  s=scene(canvas,img,chart,make(img,chart.bpm,nightSkin),bg,sound,notes,{get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)},night,city)
-sync=require('./timing.js').timing(canvas,()=>audio.currentTime*1000,()=>Date.now(),chart.bpm,{get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)},()=>{audio.seek(0);audio.play()},()=>audio.stop())
+sync=require('./timing.js').timing(canvas,()=>audio.currentTime*1000,()=>Date.now(),chart.bpm,{get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)},()=>{audio.seek(0);audio.play()},()=>audio.stop(),chart.origin)
 }
 let live=false,ready=false
 const practiceStart=Date.now()
@@ -47,8 +49,8 @@ wx.onTouchStart(e=>{if(!ready||e.touches.length!==1)return
   s.treasure();sync.reset();audio.seek(0);audio.play();live=true;return
  }
  if(!live&&s.canStart(time())&&y>=175&&y<=225&&x>=16&&x<=344){
-  if(x<=218)select(slot===1?2:1)
-  else if(x>=224&&slot!==1)select(slot===2?0:2)
+  if(x<=218)select(slot===1?2:slot===3&&recording?4:slot>=3?1:3)
+  else if(x>=224&&slot!==1&&slot<3)select(slot===2?0:2)
   return
  }
  if(!live&&s.canStart(time())&&y>=235&&y<=346&&x>=17&&x<=343){notes.next();return}
