@@ -25,12 +25,17 @@ function ageOf(e){
  return stamp>1e12?Date.now()-stamp:0
 }
 function time(e){return live?sync.time(ageOf(e)):Date.now()-practiceStart}
-function point(e){let p=e.touches[0];return [360*p.clientX/info.windowWidth,640*p.clientY/info.windowHeight]}
+let activeId=null
+function point(e,p=e.touches[0]){return [360*p.clientX/info.windowWidth,640*p.clientY/info.windowHeight]}
 wx.onTouchStart(e=>{if(!ready||e.touches.length!==1)return
+ activeId=e.touches[0].identifier
  sound.unlock()
  let [x,y]=point(e)
  if(sync.active()){sync.pointer(x,y);return}
  if(!live&&s.menu(x,y,time()))return
+ if(!live&&s.canStart(time())&&y>=437&&y<=482&&x>=183&&x<=348){
+  s.treasure();sync.reset();audio.seek(0);audio.play();live=true;return
+ }
  if(!live&&s.canStart(time())&&y>=175&&y<=225&&x>=16&&x<=344){
   if(x<=218)select(slot===1?2:1)
   else if(x>=224&&slot!==1)select(slot===2?0:2)
@@ -42,15 +47,23 @@ wx.onTouchStart(e=>{if(!ready||e.touches.length!==1)return
  if(!live&&y>=80&&y<125&&s.canStart(time())){s.reset(x<180,sync);sync.reset();audio.seek(0);audio.play();live=true;return}
  s.down(x,y,time(e))
 })
-function releaseFinger(){if(ready){s.release();sync.release()}}
+function releaseFinger(e){
+ if(e&&e.touches&&Array.from(e.touches).some(p=>p.identifier===activeId))return
+ activeId=null
+ if(ready){s.release();sync.release()}}
 wx.onTouchEnd(releaseFinger)
 wx.onTouchCancel(releaseFinger)
-wx.onTouchMove(e=>{if(e.touches.length!==1)return;if(sync.active())return sync.move(...point(e),ageOf(e));if(ready)s.move(...point(e),time(e),live)})
+wx.onTouchMove(e=>{
+ const p=Array.from(e.touches).find(p=>p.identifier===activeId)
+ if(!p)return
+ if(sync.active())return sync.move(...point(e,p),ageOf(e))
+ if(ready)s.move(...point(e,p),time(e),live)
+})
 function finish(){sync.cancel();live=false;s.reset(false)}
 audio.onEnded(()=>{if(live){live=false;s.finish()}});audio.onError(finish);wx.onHide(()=>{audio.stop();finish()})
 img.onload=()=>{ready=true;function frame(){
  if(sync.active()){sync.draw();requestAnimationFrame(frame);return}
- let t=time();if(live)s.update(t);s.draw(t,live)
+ let t=time();if(live){s.update(t);if(s.huntOver(t)){live=false;audio.stop();s.finish()}}s.draw(t,live)
  if(!live&&s.idle(t)){const c=canvas.getContext('2d');c.fillStyle='#254054';c.fillRect(124,133,112,28);c.fillStyle='white';c.font='bold 14px sans-serif';c.textAlign='center';c.fillText(enabled?'音效 · 开':'音效 · 关',180,152)}
  requestAnimationFrame(frame)
 }frame()}

@@ -83,6 +83,47 @@ function award(direction,g,stamp){
   if(sound&&!finished)sound.play("RESONANCE")
  }
 }
+// A short steering game. Each three-wave set offers the same two items
+// in different lanes, so the player can plan a triple or take a double.
+let hunt=null
+function treasure(){
+ reset(false)
+ const rows=[]
+ let pair,previous=-1
+ for(let i=0;i<14;i++){
+  if(i%3===0){
+   const a=Math.floor(Math.random()*4)
+   pair=[a,(a+1+Math.floor(Math.random()*3))%4]
+  }
+  let lane=Math.floor(Math.random()*3)
+  if(lane===previous)lane=(lane+1)%3
+  previous=lane
+  const other=(lane+1+Math.floor(Math.random()*2))%3
+  const twice=Math.floor(Math.random()*2)
+  rows.push({time:(4+i*2)*beatMs,items:pair.map((id,k)=>({id,lane:k?other:lane,n:twice===k?2:1}))})
+ }
+ hunt={rows,lane:1,x:180,active:false,drag:false,at:-999,kind:-1,streak:0,sets:0,msg:'',stamp:0}
+}
+function steer(x,t){
+ if(finished)return
+ advanceHunt(t)
+ hunt.active=true;hunt.lane=x<130?0:x>230?2:1
+}
+function advanceHunt(t){
+ const h=hunt
+ if(finished||!Number.isFinite(t))return
+ while(index<h.rows.length&&t>=h.rows[index].time){
+  const row=h.rows[index++],pick=h.active&&row.items.find(p=>p.lane===h.lane)
+  h.at=row.time
+  if(!pick){h.streak=0;h.kind=-1;h.msg='下一排继续';continue}
+  h.streak=h.kind===pick.id?h.streak+1:1;h.kind=pick.id
+  const triple=h.streak===3,amount=pick.n+(triple?4:0)
+  run.items[pick.id]+=amount;run.total+=amount;run.score+=amount*100
+  h.msg=triple?'三连宝箱  +'+amount:'入包  +'+amount
+  if(triple){h.sets++;h.streak=0;buzz(t,false)}
+  if(sound&&t-row.time<150)sound.play(triple?'RESONANCE':pick.n===2?'PERFECT+':'GREAT')
+ }
+}
 function finish(){
  if(finished)return
  finished=true
@@ -131,14 +172,14 @@ let camera=true
 try{camera=storage.get(cameraKey)!=='off'}catch(e){}
 function menu(x,y,t){
  if(panel){
-  if(y>=416&&y<=487){panel='';touch=null}
+  if(y>=416&&y<=487){panel='';touch=null;hunt=null}
   return true
  }
  if(previewEnd>t){
   if(y>595&&x>110&&x<250){previewEnd=-1;return true}
   return false
  }
- if(y>=437&&y<=482&&x>=65&&x<=295){
+ if(y>=437&&y<=482&&x>=15&&x<=175){
   urban=!urban
   try{storage.set(mapKey,urban?'city':'cloud')}catch(e){}
   touch=null;return true
@@ -191,11 +232,12 @@ function clearRush(){
  if(sound&&sound.stopRush)sound.stopRush()
 }
 function reset(a,sync){
- calibration=sync||null
+ hunt=null;calibration=sync||null
  bias=calibration&&!a?calibration.profile():[0,0]
  batches=[[],[]];learned=false;report='';stray=false
  errors.length=0;trace.count=trace.best=trace.complete=0;trace.at=-Infinity;trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;parcels.length=0;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
+ if(hunt)return advanceHunt(t)
  while(!finished&&cueIndex<cues.length&&t>=cues[cueIndex][0]){
   const [stamp,name]=cues[cueIndex++],late=t-stamp
   if(name==='WIND'&&late<80)buzz(t,true)
@@ -214,6 +256,10 @@ function update(t){
  }
 }
 function input(dir,t,live,finger=false){
+ if(hunt&&live){
+  if(dir==='LEFT'||dir==='RIGHT')steer(180+100*(hunt.lane-1+(dir==='LEFT'?-1:1)),t)
+  return
+ }
  if(panel)return
  if(!live)return trigger(dir,t)
  if(auto)return
@@ -238,9 +284,10 @@ function input(dir,t,live,finger=false){
  trigger(dir,t,g,residual)
  index++
 }
-function down(x,y,t){trace.count=0;touch=swipeTools.startSwipe(x,y,t)}
-function release(){touch=null;trace.count=0}
+function down(x,y,t){if(hunt&&!finished){hunt.drag=true;steer(x,t);return}trace.count=0;touch=swipeTools.startSwipe(x,y,t)}
+function release(){if(hunt)hunt.drag=false;touch=null;trace.count=0}
 function move(x,y,t,live){
+ if(hunt&&live&&hunt.drag)return steer(x,t)
  if(!touch)return
  const linked=live&&turnHeld()
  const hit=swipeTools.trackSwipe(touch,x,y,t,linked)
@@ -593,7 +640,7 @@ function draw(t,live){
   if(urban){text(str,x,y+1,size,'#0e2031');text(str,x,y,size,color==='#fff5b4'||color==='#fff19a'?'#ff8fd4':'#e2f6ff');return}
   c.font='900 '+size+'px sans-serif';c.textAlign='center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#463877';c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
  }
- banner(power?'✦ 星光共鸣 ✦':hard?'霓虹跃迁 · 困难':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
+ banner(hunt&&panel?'星轨寻宝':power?'✦ 星光共鸣 ✦':hard?'霓虹跃迁 · 困难':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
  function box(x,y,w,h,fill,border='#fff3cf'){
   if(urban){
    const active=fill==='#a53766'||fill==='#834986'||fill==='#90508c'
@@ -602,6 +649,56 @@ function draw(t,live){
   }
   rect(x+4,y,w-8,h,border);rect(x,y+4,w,h-8,border)
   rect(x+5,y+2,w-10,h-4,fill);rect(x+2,y+5,w-4,h-10,fill)
+ }
+ if(hunt&&live){
+  const h=hunt,accent=urban?cyan:'#ffdf77',ink=urban?'#111436':'#47356d'
+  const dt=Math.max(0,Math.min(200,t-h.stamp));h.stamp=t
+  const tx=180+(h.lane-1)*100
+  h.x+=(tx-h.x)*(1-Math.exp(-dt/42))
+  box(16,20,328,95,'#47356d')
+  banner('星轨寻宝',74,50,19)
+  banner('背包 '+run.total+'   ·   宝箱 '+h.sets,243,50,15)
+  banner('同类三连 +4',85,84,14,'#fff19a')
+  for(let k=0;k<3;k++){
+   let x=186+k*43
+   c.fillStyle=k<h.streak?accent:'#77739b';c.beginPath();c.arc(x,78,17,0,Math.PI*2);c.fill()
+   if(k<h.streak){c.save();c.translate(x,78);c.scale(.54,.54);notes.icon(c,h.kind,0,0);c.restore()}
+  }
+  rect(34,103,292,3,'#635c89');rect(34,103,292*Math.min(1,beat/32),3,accent)
+  banner(beat<4?'左右拖动选道 · 接住喜欢的那一列':'金标双份   ·   连收三个同款开宝箱',180,148,15)
+  function laneX(l,u){return 180+(l-1)*(29+71*u)}
+  for(let l=0;l<3;l++){
+   const x=laneX(l,1),top=laneX(l,0)
+   c.globalAlpha=h.lane===l ? .22 : .09
+   poly([[top-8,192],[top+8,192],[x+36,510],[x-36,510]],h.lane===l?accent:'#fff')
+   c.globalAlpha=1
+   c.strokeStyle=h.lane===l?accent:'#a6a4c4';c.lineWidth=h.lane===l?5:2
+   c.beginPath();c.ellipse(x,494,38,10,0,0,Math.PI*2);c.stroke()
+  }
+  for(let i=Math.min(index+3,h.rows.length-1);i>=index;i--){
+   const row=h.rows[i],u=1-(row.time-t)/(beatMs*5)
+   if(u<0)continue
+   for(const p of row.items){
+    const y=192+302*u,x=laneX(p.lane,u)
+    c.save();c.translate(x,y);const scale=.45+.55*u;c.scale(scale,scale)
+    c.fillStyle=ink;c.strokeStyle=p.n===2?'#ffcd56':accent;c.lineWidth=3
+    c.beginPath();c.arc(0,0,31,0,Math.PI*2);c.fill();c.stroke()
+    notes.icon(c,p.id,0,0)
+    if(p.n===2){rect(10,-36,30,17,'#ffde81');text('×2',25,-23,14,'#332147')}
+    c.restore()
+   }
+  }
+  cat.pace(.86,beat,0,0);cat.draw(c,h.x,594,t,1,false,urban,urban&&cityFX)
+  const age=t-h.at
+  if(age>=0&&age<550&&h.msg){
+   banner(h.msg,180,185,18,'#fff19a')
+   if(h.kind>=0)for(let k=0;k<6;k++){
+    const a=k*Math.PI/3,r=26+age*.09
+    spark(h.x+Math.cos(a)*r,525+Math.sin(a)*r,9*(1-age/550),accent)
+   }
+  }
+  for(let l=0;l<3;l++)banner(['左','中','右'][l],80+100*l,622,16,h.lane===l?'#fff19a':'#fff')
+  return
  }
  if(urban&&(live||power)){
   box(29,55,302,55,'#15293d')
@@ -651,8 +748,10 @@ function draw(t,live){
   banner('节奏校准',180,105,14)
  }
  if(!live&&!panel&&!power){
-  box(65,440,230,38,'#514080')
-  banner(urban?'‹   地图  ·  夜航 07   ›':'‹   地图  ·  云端   ›',180,464,15)
+  box(16,440,156,38,'#514080')
+  banner(urban?'‹ 夜航 07 ›':'‹ 云端 ›',94,464,15)
+  box(186,440,158,38,'#a53766')
+  banner('星轨寻宝 · 开始',265,464,15,'#fff19a')
  }
  const lineY=422
  if(urban){
@@ -1106,7 +1205,7 @@ function draw(t,live){
   rect(0,0,360,640,'#20164499')
   box(20,146,320,342,'#443675','#ffe8a1')
   banner(result?(auto?'演示结束':'本局收获'):'我的背包',180,188,24,'#ffec92')
-  banner((result&&hard?'困难 · ':'')+(notes?notes.title:'')+'  ·  共 '+counts.reduce((a,b)=>a+b,0)+' 件',180,216,14)
+  banner((result&&hunt?'寻宝 · ':result&&hard?'困难 · ':'')+(notes?notes.title:'')+'  ·  共 '+counts.reduce((a,b)=>a+b,0)+' 件',180,216,14)
   for(let i=0;i<4;i++){
    const x=72+i*72
    box(x-31,235,62,85,'#645694','#a398d4')
@@ -1114,8 +1213,8 @@ function draw(t,live){
    banner('×'+counts[i],x,306,14)
   }
   if(result){
-   banner(run.score+' 分'+(hard?'   ·   连滑完成 '+trace.complete+' 组':''),180,355,hard?17:23,'#ffef9e')
-   banner('星光共鸣 '+run.bursts+' 次   ·   额外 +'+run.bonus+' 分',180,381,14)
+   banner(run.score+' 分'+(hunt?'  ·  开启 '+hunt.sets+' 个宝箱':hard?'   ·   连滑完成 '+trace.complete+' 组':''),180,355,hard?17:23,'#ffef9e')
+   banner(hunt?'同款三连奖励已计入收获':'星光共鸣 '+run.bursts+' 次   ·   额外 +'+run.bonus+' 分',180,381,14)
    if(!auto&&errors.length){
     box(20,484,320,64,'#443675','#ffe8a1')
     banner(precision(),180,509,14)
@@ -1132,7 +1231,7 @@ function draw(t,live){
  }
 
 }
-return {learnRun,precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
+return {treasure,huntOver:t=>!!hunt&&t>=32*beatMs,learnRun,precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
 }
 if(typeof module!=='undefined')module.exports=scene
 

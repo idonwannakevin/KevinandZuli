@@ -171,7 +171,31 @@ function gestureTime(finger,t,d){
 function startSwipe(x,y,t){
  return {x,y,t,last:t,dir:null,px:x,py:y,pending:false}
 }
+// Combine fast flicks with a short displacement history. A rounded turn
+// can have a clear net direction despite alternating noisy sample axes.
 function trackSwipe(f,x,y,t,linked=false){
+ if(t<f.last)return
+ const trail=f.trail||(f.trail=[])
+ if(t-f.last>=100)trail.length=0
+ if(!trail.length)trail.push({x:f.px,y:f.py,t:Math.max(t-16,f.last)})
+ trail.push({x,y,t})
+ while(trail.length>2&&(t-trail[0].t>98||trail.length>32))trail.shift()
+ const hit=segmentSwipe(f,x,y,t,linked)
+ if(hit){trail.splice(0,trail.length-1);return hit}
+ const first=trail[0],dt=t-first.t
+ if(dt<34||trail.length<4)return
+ const dx=x-first.x,dy=y-first.y,ax=Math.abs(dx),ay=Math.abs(dy)
+ const d=Math.max(ax,ay)
+ if(d<2.8||d<1.24*Math.min(ax,ay))return
+ const dir=ax>ay?(dx>0?'RIGHT':'LEFT'):(dy>0?'DOWN':'UP')
+ if(dir===f.dir)return
+ const mid=trail[trail.length>>1],progress=ax>ay?(mid.x-first.x)/dx:(mid.y-first.y)/dy
+ if(progress<.13||progress>.93)return
+ f.x=x;f.y=y;f.t=t;f.dir=dir;f.pending=false
+ trail.splice(0,trail.length-1)
+ return {dir,at:first.t+dt*.5}
+}
+function segmentSwipe(f,x,y,t,linked=false){
  const gap=t-f.last
  // A slow, consistent turn can be confirmed by multiple samples.
  // One isolated twitch still requires the full distance.
