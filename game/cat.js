@@ -104,7 +104,7 @@ function createCat(image,bpm=110){
   c.closePath();c.clip();c.drawImage(image,40,54,43,31,40,54,43,31)
   c.restore();c.restore();c.restore()
  }
- function draw(c,x,y,ms,scale=1,power=false){
+ function draw(c,x,y,ms,scale=1,power=false,quiet=false){
   const p=pose(ms), age=ms-start, u=age/clips[action][1]
   const pi=Math.PI, sin=Math.sin, cos=Math.cos, white='#fffbe6'
   const dot=(x,y,r,col)=>{c.fillStyle=col;c.fillRect(Math.round(x-r),Math.round(y-r),Math.ceil(2*r),Math.ceil(2*r))}
@@ -124,6 +124,7 @@ function createCat(image,bpm=110){
   c.save();c.translate(x,y);c.scale(scale,scale);c.imageSmoothingEnabled=false
   c.fillStyle='#47317d57';c.beginPath();c.ellipse(p.x,0,29+p.y*.26,5,0,0,2*pi);c.fill()
   c.save()
+  if(!quiet){
   if(p.row===0&&load<.5){
    // One soft trail per footfall, timed to the running cycle.
    for(let i=0;i<2;i++){
@@ -200,8 +201,9 @@ function createCat(image,bpm=110){
    }
    ring(27+30*u,6,0,'#ffabb1',2)
   }
+  }
   c.restore()
-  if(power){c.shadowColor='#ffef78';c.shadowBlur=15;c.shadowOffsetX=0;c.shadowOffsetY=0}
+  if(power&&!quiet){c.shadowColor='#ffef78';c.shadowBlur=15;c.shadowOffsetX=0;c.shadowOffsetY=0}
   if(p.rig<1){c.globalAlpha=1-p.rig;sprite(p.frame,p.row,p.x,p.y)}
   if(p.rig>0){
    c.shadowBlur=0;c.globalAlpha=p.rig

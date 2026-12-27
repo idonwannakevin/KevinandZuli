@@ -1,5 +1,5 @@
 const swipeTools=typeof module!=='undefined'?require('./timing.js'):{startSwipe,trackSwipe}
-function scene(canvas,img,chart,cat,bg,sound,notes,storage,night){
+function scene(canvas,img,chart,cat,bg,sound,notes,storage,night,city){
 const c=canvas.getContext('2d'),names=['RUN','UP','DOWN','LEFT','RIGHT','MISS'],label=['奔跑','跳跃','滑铲','左闪','右闪','失误'],colors=['#fff','#ffcf55','#55e5fc','#bf9aff','#ff95b4','#fff']
 let delta=null,hit=0,last=-999,index=0,auto=true,grade='',touch=null
 const pickup=collectionEffects(c)
@@ -67,6 +67,10 @@ function buzz(t,strong){
  }catch(e){}
 }
 const tones=['','#ffe09b','#94e3eb','#c7b9fa','#ffb9c9']
+const cityTones=['','#b2d8d8','#9bbdd2','#b2bdd7','#a1cfc7']
+const mapKey='cloudcat.map.v1'
+let urban=true
+try{urban=storage.get(mapKey)!=='cloud'}catch(e){}
 const cameraKey='cloudcat.camera.v1'
 let camera=true
 try{camera=storage.get(cameraKey)!=='off'}catch(e){}
@@ -79,12 +83,18 @@ function menu(x,y,t){
   if(y>595&&x>110&&x<250){previewEnd=-1;return true}
   return false
  }
+ if(y>=437&&y<=482&&x>=65&&x<=295){
+  urban=!urban
+  try{storage.set(mapKey,urban?'city':'cloud')}catch(e){}
+  touch=null;return true
+ }
  if(t-last>430&&x>=12&&x<=116&&y>=127&&y<=168){
   if(!nativeMotor&&!webMotor)return true
   vibration=!vibration
   try{storage.set(motorKey,vibration?'on':'off')}catch(e){}
   touch=null;return true
  }
+ if(urban&&x>=244&&y>=127&&y<=168)return true
  if(t-last>430&&x>=244&&x<=348&&y>=127&&y<=168){
   camera=!camera
   try{storage.set(cameraKey,camera?'on':'off')}catch(e){}
@@ -99,7 +109,7 @@ function menu(x,y,t){
  }
  return false
 }
-function trigger(name,t,g='',offset=0){delta=auto||!g||name==='MISS'?null:Math.round(offset);cat.play(name,t);hit=names.indexOf(name);last=t;grade=g;pickup.add(t,hit,g,notes&&notes.effect,offset);if(sound&&g)sound.play(g)}
+function trigger(name,t,g='',offset=0){delta=auto||!g||name==='MISS'?null:Math.round(offset);cat.play(name,t);hit=names.indexOf(name);last=t;grade=g;if(!urban)pickup.add(t,hit,g,notes&&notes.effect,offset);if(sound&&g)sound.play(g)}
 // Use the visual drop markers and the same calibrated transport as the notes.
 const neon=chart.audio==='neon.mp3'
 const first=neon?32:16,second=neon?96:80
@@ -190,11 +200,38 @@ function draw(t,live){
  const launch=smooth(dropMs/78)*(1-smooth((dropMs-78)/226))
  const burst=dropMs>=0&&dropMs<320
  const push=smooth(dropMs/42)*(1-smooth((dropMs-42)/188))
- const zoom=1+(camera ? .016*push:0)+(camera&&accent>0?outro*envelope*(bar<1?1:.76)*(.011+.019*intensity):0)
+ const zoom=urban?1:1+(camera ? .016*push:0)+(camera&&accent>0?outro*envelope*(bar<1?1:.76)*(.011+.019*intensity):0)
  c.save()
  if(zoom!==1){
   c.translate(180,300);c.scale(zoom,zoom);c.translate(-180,-300)
  }
+ if(urban){
+  // Static skyline, no full-frame brightness changes or camera pulses.
+  if(city&&city.width)c.drawImage(city,0,0,360,640)
+  else rect(0,0,360,640,'#14283d')
+  const road=c.createLinearGradient(0,176,0,640)
+  road.addColorStop(0,'#334d63');road.addColorStop(.32,'#20364c')
+  road.addColorStop(.7,'#1b2c42');road.addColorStop(1,'#213a4b')
+  function deck(w,col){poly([[170,176],[190,176],[180+w,640],[180-w,640]],col)}
+  deck(255,'#0e1b2c');deck(248,'#486479');deck(245,'#153346')
+  deck(236,'#5d9fa8');deck(232,road)
+  for(const side of [-1,1]){
+   c.save();c.translate(180,176);c.scale(side,1)
+   // Painted lanes and recessed lights at the road edge only.
+   for(let j=0;j<2;j++){
+    const x=198+j*7
+    poly([[9,0],[10,0],[x+2,464],[x,464]],'#405c70')
+   }
+   for(let i=0;i<10;i++){
+    const f=((i+beat*.46)%10)/10
+    const a=464*f*f,b=464*(f+.044)**2
+    const x=10+.494*a,y=10+.494*b
+    c.globalAlpha=.4+.2*(1+Math.cos(beat*Math.PI*2))*.5+.15*mix
+    poly([[x-1,a],[x+1,a],[y+2,b],[y-2,b]],'#77c5c6')
+   }
+   c.restore()
+  }
+ }else{
  if(bg&&bg.width)c.drawImage(bg,0,0,360,640)
  else rect(0,0,360,640,'#9de2ff')
  if(mix>0){
@@ -381,17 +418,27 @@ function draw(t,live){
   }
  }
  for(let i=0;i<(live?4:18);i++)spark((i*131+beat*4)%360,120+(i*71+beat*7)%510,2+2*Math.sin(i+beat),'#fffef2')
+ }
  // End the world transform before drawing any gameplay or HUD coordinates.
  c.restore()
  function banner(str,x,y,size,color='#fff'){
+  if(urban){text(str,x,y+1,size,'#0e2031');text(str,x,y,size,color==='#fff5b4'||color==='#fff19a'?'#9ddada':'#d0e0e7');return}
   c.font='900 '+size+'px sans-serif';c.textAlign='center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#463877';c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
  }
  banner(power?'✦ 星光共鸣 ✦':hard?'霓虹跃迁 · 困难':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
  function box(x,y,w,h,fill,border='#fff3cf'){
+  if(urban){border='#426374';fill='#15293d'}
   rect(x+4,y,w-8,h,border);rect(x,y+4,w,h-8,border)
   rect(x+5,y+2,w-10,h-4,fill);rect(x+2,y+5,w-4,h-10,fill)
  }
- if(live||power){
+ if(urban&&(live||power)){
+  box(29,55,302,55,'#15293d')
+  text(live?(auto?'演示  ':'')+'背包  '+run.total:'共鸣预览',90,77,13,'#b4cbd5')
+  text(live?run.score+' 分':'双倍得分',253,77,14,'#c6e1e3')
+  rect(44,92,155,5,'#294456');rect(44,92,155*ratio,5,'#78bbbd')
+  text(power?'共鸣 ×2 · '+Math.ceil(remaining/beatMs)+'拍':'星光 '+run.energy+'%',264,99,13,'#9ccaca')
+  if(live)rect(34,108,292*index/chart.notes.length,2,'#83aaaa')
+ }else if(live||power){
   box(29,54,302,56,power?'#5e3989':'#3e346d',power?'#ffe37a':'#bfefff')
   banner(live?(auto?'演示  ':'')+'背包  '+run.total:'共鸣预览',90,76,13)
   banner(live?run.score+' 分':'双倍得分',255,76,14,'#ffed9d')
@@ -415,21 +462,31 @@ function draw(t,live){
   banner('我的背包',100,380,15)
   banner(power?'结束预览':'星光共鸣预览',260,380,15,'#fff19a')
  }
- if(!live&&!power&&!panel){banner('云团  ·  动作练习',180,73,12);rect(43,85,84,28,'#51408099');rect(233,85,84,28,'#51408099');banner('自动演示',85,106,14);banner('手动试拍',275,106,14)}
+ if(!live&&!power&&!panel){banner('云团  ·  动作练习',180,73,12);box(43,85,84,28,'#514080');box(233,85,84,28,'#514080');banner('自动演示',85,106,14);banner('手动试拍',275,106,14)}
  if(!live&&!panel&&!power){
   if(t-last>430){
    box(12,133,104,28,'#514080')
    banner(nativeMotor||webMotor?(vibration?'震动 · 开':'震动 · 关'):'震动不可用',64,152,13)
    box(244,133,104,28,'#514080')
-   banner(camera?'镜头律动 · 开':'镜头律动 · 关',296,152,13)
+   if(urban)banner('镜头 · 固定',296,152,13)
+   else banner(camera?'镜头律动 · 开':'镜头律动 · 关',296,152,13)
   }
   box(129,84,102,31,'#643e87')
   banner('节奏校准',180,105,14)
  }
+ if(!live&&!panel&&!power){
+  box(65,440,230,38,'#514080')
+  banner(urban?'‹   地图  ·  夜航 07   ›':'‹   地图  ·  云端   ›',180,464,15)
+ }
  const lineY=422
+ if(urban){
+  rect(32,419,296,6,'#183145');rect(32,420.5,296,3,'#9cd4d2')
+  for(const x of [32,328])poly([[x-5,422],[x,415],[x+5,422],[x,429]],'#9cd4d2')
+ }else{
  rect(30,lineY-6,300,12,'#514080');rect(30,lineY-4,300,8,'#ef9c60');rect(30,lineY-2,300,4,'#fffedd')
  for(let x of [30,330]){
   spark(x,lineY,23,'#473476');spark(x,lineY,19,'#ffbf47');spark(x,lineY,11+pulse*5+accent*4,'#ffffed')
+ }
  }
  if(live){
   const next=chart.notes[index]
@@ -439,7 +496,8 @@ function draw(t,live){
     const tint=colors[names.indexOf(next.direction)]
     for(const side of [-1,1]){
      const x=180+side*(48+96*q)
-     spark(x,lineY,13,tint);spark(x,lineY,7,'#fff')
+     if(urban)rect(x-1.5,416,3,12,'#b0d7d9')
+     else{spark(x,lineY,13,tint);spark(x,lineY,7,'#fff')}
     }
    }
   }
@@ -454,23 +512,32 @@ function draw(t,live){
  const rank=i-index
  const handoff=index===0?1:Math.max(smooth((t-last)/76),smooth(1-(chart.notes[index].time-t)/155))
  const focus=rank===0?handoff:0
- const tier=r=>r===0?1:r===1 ? .79 : r===2 ? .62 : .49
+ const tier=r=>r===0?1:r===1 ? .79 : r===2 ? (urban ? .68 : .62) : (urban ? .58 : .49)
  const opacity=tier(rank+1)+(tier(rank)-tier(rank+1))*handoff
  c.globalAlpha=opacity*smooth(u/.12)
- if(notes)notes.draw(c,id,180,y,size,tones[id],focus)
+ if(notes)notes.draw(c,id,180,y,size,urban?cityTones[id]:tones[id],focus,urban&&live)
  c.globalAlpha=1
  }
  if(!live&&notes&&!power){
-  rect(17,235,326,111,'#45336bf0')
-  rect(20,238,320,105,'#665298')
+  box(17,235,326,111,'#665298','#45336b')
   banner('‹   '+notes.title+'   ›',180,261,17,'#ffefab')
-  for(let id=1;id<=4;id++)notes.draw(c,id,66+(id-1)*76,294,.77,tones[id])
+  for(let id=1;id<=4;id++)notes.draw(c,id,66+(id-1)*76,294,.77,urban?cityTones[id]:tones[id])
   banner('音符中心到线时滑动  ·  点此换主题',180,332,12)
  }
  const cycle=beat+.5*(distance(first)+distance(second))
  cat.pace(intensity,cycle,charge,launch)
  const age=t-last,p=age/430,pose=cat.pose(t),plus=grade==='PERFECT+',perfect=plus||grade==='PERFECT'
- if(p>=0&&p<1&&perfect){
+ if(urban&&p>=0&&p<1){
+  c.save()
+  c.globalAlpha=Math.min(1,(1-p)*3)
+  text(grade||label[hit],180,142,18,'#183145')
+  text(grade||label[hit],180,141,18,perfect?'#b5dedb':'#b0c2d2')
+  if(perfect&&age<150){
+   c.globalAlpha=.7*(1-age/150)
+   for(const side of [-1,1])rect(180+side*(52+age*.24)-9,420,18,4,'#c9e6de')
+  }
+  c.restore()
+ }else if(p>=0&&p<1&&perfect){
   const ink=colors[hit],gold=plus?'#ffb537':'#ffdc6a',white='#fffdec'
   const dx=[0,0,0,-1,1][hit],dy=[0,-1,1,0,0][hit]
   const ease=z=>1-(1-Math.min(z,1))**3
@@ -553,7 +620,14 @@ function draw(t,live){
    c.globalAlpha=1
   }
  }
- if(power){
+ if(urban&&power){
+  c.save()
+  const y=577+pose.y,x=180+pose.x
+  const trail=c.createLinearGradient(0,y,0,644)
+  trail.addColorStop(0,'#76cecc88');trail.addColorStop(1,'#76cecc00')
+  poly([[x-11,y],[x+11,y],[204+pose.x*.5,644],[156+pose.x*.5,644]],trail)
+  c.restore()
+ }else if(power){
   c.save()
   const strength=Math.min(1,remaining/220,(duration-remaining)/120)
   // Two time-based followers bend the ribbon through a dodge without snapping.
@@ -593,7 +667,7 @@ function draw(t,live){
   c.restore()
  }
  // The launch effects are below the judgement area. No full-screen flash.
- if(charge>0||burst){
+ if(!urban&&(charge>0||burst)){
   c.save()
   const tint=power?'#71fcff':'#ffce51'
   const ring=(x,y,r,h,w,col)=>{
@@ -636,7 +710,7 @@ function draw(t,live){
   c.restore()
  }
  // Alternate short ground trails with the paws. Skip airborne and miss poses.
- if(intensity>0&&charge<.5&&pose.row!==1&&pose.row!==5){
+ if(!urban&&intensity>0&&charge<.5&&pose.row!==1&&pose.row!==5){
   c.save()
   for(const side of [-1,1]){
    const f=(cycle+(side<0?.5:0))%1
@@ -653,7 +727,8 @@ function draw(t,live){
   }
   c.restore()
  }
- cat.draw(c,180,594,t,1,power)
+ cat.draw(c,180,594,t,1,power,urban)
+ if(!urban){
  if(live&&!power&&run.energy>=25){
   const [sx,sy]=pickup.anchor(pose)
   c.save();c.globalAlpha=.35+.4*pulse
@@ -669,6 +744,7 @@ function draw(t,live){
   spark(x,y,plus?23:17,'#ffcb32');spark(x,y,plus?15:11,'#fffde1')
   if(plus)for(let i=0;i<4;i++)spark(x+Math.cos(i*1.57+.4)*(30-20*f),y+Math.sin(i*1.57+.4)*(26-17*f),4,'#fff')
   c.restore()
+ }
  }
  if(power&&!live){
   box(117,600,126,34,'#473578')
