@@ -69,6 +69,9 @@ function buzz(t,strong){
 const tones=['','#ffe09b','#94e3eb','#c7b9fa','#ffb9c9']
 const cityTones=['','#b2d8d8','#9bbdd2','#b2bdd7','#a1cfc7']
 const mapKey='cloudcat.map.v1'
+const effectKey='cloudcat.city.effects.v1'
+let cityFX=true
+try{cityFX=storage.get(effectKey)!=='minimal'}catch(e){}
 let urban=true
 try{urban=storage.get(mapKey)!=='cloud'}catch(e){}
 const cameraKey='cloudcat.camera.v1'
@@ -94,7 +97,13 @@ function menu(x,y,t){
   try{storage.set(motorKey,vibration?'on':'off')}catch(e){}
   touch=null;return true
  }
- if(urban&&x>=244&&y>=127&&y<=168)return true
+ if(urban&&x>=244&&x<=348&&y>=127&&y<=168){
+  if(t-last>430){
+   cityFX=!cityFX
+   try{storage.set(effectKey,cityFX?'city':'minimal')}catch(e){}
+  }
+  touch=null;return true
+ }
  if(t-last>430&&x>=244&&x<=348&&y>=127&&y<=168){
   camera=!camera
   try{storage.set(cameraKey,camera?'on':'off')}catch(e){}
@@ -209,6 +218,33 @@ function draw(t,live){
   // Static skyline, no full-frame brightness changes or camera pulses.
   if(city&&city.width)c.drawImage(city,0,0,360,640)
   else rect(0,0,360,640,'#14283d')
+  const fx=cityFX&&(live||power)
+  if(fx){
+   // Misty rain behind the road, outside the chart column.
+   c.save()
+   c.lineWidth=.75;c.strokeStyle='#7faeba'
+   for(let j=0;j<28;j++){
+    const v=(t/(1900+173*(j%6))+j*.38197)%1
+    const x=(j%2?272:12)+(j*43%84)-v*9,y=100+v*310
+    c.globalAlpha=.22*Math.sin(v*Math.PI)
+    c.beginPath();c.moveTo(x,y);c.lineTo(x-1,y+5+j%6);c.stroke()
+   }
+   // The lit cat on the existing rooftop sign blinks once every 16 beats.
+   const blink=smooth(1-Math.abs(beat%16-6.5)/.32)
+   if(blink>0){
+    c.globalAlpha=blink
+    rect(307,161,22,8,'#143340')
+    for(const x of [308,323])rect(x,165,6,1.3,'#77bbbf')
+   }
+   // Low contrast signal bars beside the two signs.
+   for(const side of [-1,1])for(let i=0;i<7;i++){
+    const amp=.5+.5*Math.cos(beat*Math.PI-i*.77)
+    const h=2+amp*(4+4*intensity)
+    c.globalAlpha=.53
+    rect((side<0?24:304)+i*4,(side<0?251:213)-h,2,h,'#7ebac1')
+   }
+   c.restore()
+  }
   const road=c.createLinearGradient(0,176,0,640)
   road.addColorStop(0,'#334d63');road.addColorStop(.32,'#20364c')
   road.addColorStop(.7,'#1b2c42');road.addColorStop(1,'#213a4b')
@@ -223,11 +259,41 @@ function draw(t,live){
     poly([[9,0],[10,0],[x+2,464],[x,464]],'#405c70')
    }
    for(let i=0;i<10;i++){
-    const f=((i+beat*.46)%10)/10
+    const f=((i+(fx?beat*.46:0))%10)/10
     const a=464*f*f,b=464*(f+.044)**2
     const x=10+.494*a,y=10+.494*b
-    c.globalAlpha=.4+.2*(1+Math.cos(beat*Math.PI*2))*.5+.15*mix
+    c.globalAlpha=smooth((a-98)/46)*(fx ? .38+.15*(1+Math.cos(beat*Math.PI*2))*.5+.12*mix:.42)
     poly([[x-1,a],[x+1,a],[y+2,b],[y-2,b]],'#77c5c6')
+   }
+   if(fx){
+    // Etched side circuits. Their inner edge stays at least 64 units from centre.
+    c.lineJoin='round'
+    for(let i=0;i<3;i++){
+     const y=159+i*100,x=67+i*38
+     const points=[[x,y],[x+10,y+28],[x+10,y+46],[x+25,y+82]]
+     c.globalAlpha=.46;c.lineWidth=1.2;c.strokeStyle='#51828f';c.beginPath()
+     for(const pt of points)c.lineTo(...pt)
+     c.stroke()
+     rect(x-1.6,y-1.6,3.2,3.2,'#87bcc4')
+     rect(x+23,y+80,4,4,'#87bcc4')
+     const v=(beat/4+1-i/3)%1
+     if(v<.46){
+      const u=v/.46,k=Math.min(2,Math.floor(u*3)),f=u*3-k
+      const px=points[k][0]*(1-f)+points[k+1][0]*f,py=points[k][1]*(1-f)+points[k+1][1]*f
+      c.globalAlpha=(.44+.2*intensity)*Math.sin(Math.PI*u)
+      rect(px-1.6,py-2,3.2,4,'#93d3d4')
+     }
+    }
+    // A soft travelling wave along the outer rails during resonance and launch.
+    const level=Math.max(mix*.66,intensity*.4,launch)
+    if(level>0){
+     const u=(beat/2)%1
+     const head=94+u*270
+     const beam=c.createLinearGradient(0,head-90,0,head+32)
+     beam.addColorStop(0,'#68c7cc00');beam.addColorStop(.72,'#68c7cc99');beam.addColorStop(1,'#68c7cc00')
+     c.globalAlpha=level*Math.sin(Math.PI*u)
+     poly([[56,101],[61.7,101],[244,464],[222,464]],beam)
+    }
    }
    c.restore()
   }
@@ -468,7 +534,7 @@ function draw(t,live){
    box(12,133,104,28,'#514080')
    banner(nativeMotor||webMotor?(vibration?'震动 · 开':'震动 · 关'):'震动不可用',64,152,13)
    box(244,133,104,28,'#514080')
-   if(urban)banner('镜头 · 固定',296,152,13)
+   if(urban)banner(cityFX?'特效 · 夜航':'特效 · 极简',296,152,13)
    else banner(camera?'镜头律动 · 开':'镜头律动 · 关',296,152,13)
   }
   box(129,84,102,31,'#643e87')
@@ -532,7 +598,18 @@ function draw(t,live){
   c.globalAlpha=Math.min(1,(1-p)*3)
   text(grade||label[hit],180,142,18,'#183145')
   text(grade||label[hit],180,141,18,perfect?'#b5dedb':'#b0c2d2')
-  if(perfect&&age<150){
+  if(cityFX&&live&&perfect&&age<210){
+   const f=age/210
+   c.globalAlpha=.68*(1-f*f)
+   for(const side of [-1,1]){
+    const x=180+side*(52+86*(1-(1-f)**2))
+    rect(x-6,421,12,2,'#bcdfdf')
+    for(const k of [-1,1]){
+     rect(x-1,421+k*5,2,2,'#90cbcf')
+     if(plus)rect(x-9*side-1,421+k*5,2,2,'#90cbcf')
+    }
+   }
+  }else if(!cityFX&&perfect&&age<150){
    c.globalAlpha=.7*(1-age/150)
    for(const side of [-1,1])rect(180+side*(52+age*.24)-9,420,18,4,'#c9e6de')
   }
@@ -620,13 +697,35 @@ function draw(t,live){
    c.globalAlpha=1
   }
  }
- if(urban&&power){
-  c.save()
-  const y=577+pose.y,x=180+pose.x
-  const trail=c.createLinearGradient(0,y,0,644)
-  trail.addColorStop(0,'#76cecc88');trail.addColorStop(1,'#76cecc00')
-  poly([[x-11,y],[x+11,y],[204+pose.x*.5,644],[156+pose.x*.5,644]],trail)
-  c.restore()
+ if(urban){
+  if(cityFX&&(live||power)){
+   c.save()
+   const x=180+pose.x,y=579+pose.y
+   const level=Math.max(mix*.78,intensity*.42,launch)
+   if(level>0){
+    const trail=c.createLinearGradient(0,y,0,643)
+    trail.addColorStop(0,'#74cbcd');trail.addColorStop(1,'#49869600')
+    for(const side of [-1,1]){
+     const a=x+side*12,b=180+pose.x*.58+side*29
+     c.globalAlpha=.22*level
+     poly([[a-6,y],[a+6,y],[b+9,643],[b-9,643]],trail)
+     c.globalAlpha=level*.83
+     poly([[a-1.5,y],[a+1.5,y],[b+1,643],[b-1,643]],trail)
+    }
+   }
+   // Thin projected landing arcs. Keep the centre clear of extra symbols.
+   if(charge>0||burst||power){
+    const release=burst?smooth(dropMs/320):0
+    const radius=36+23*charge+53*release
+    c.strokeStyle='#80ccd0';c.lineWidth=1.6
+    c.globalAlpha=Math.max(.31*mix,.65*charge,burst ? .68*(1-release):0)
+    for(let i=0;i<4;i++){
+     const a=i*Math.PI/2+beat*.35
+     c.beginPath();c.ellipse(x,594,radius,radius*.21,0,a,a+1.12);c.stroke()
+    }
+   }
+   c.restore()
+  }
  }else if(power){
   c.save()
   const strength=Math.min(1,remaining/220,(duration-remaining)/120)
@@ -727,7 +826,29 @@ function draw(t,live){
   }
   c.restore()
  }
- cat.draw(c,180,594,t,1,power,urban)
+ cat.draw(c,180,594,t,1,power,urban,urban&&cityFX)
+ // A single energy packet travels around the shoulder into the star pack.
+ if(urban&&cityFX&&age>=0&&age<230&&rules[grade]){
+  const [x,y]=pickup.anchor(pose),f=age/230,side=hit===3?-1:1
+  const path=v=>[x+side*(1-v)*(30+34*Math.sin(v*Math.PI)),y-(1-v)*42]
+  c.save()
+  c.globalAlpha=.75*Math.sin(f*Math.PI)
+  c.beginPath()
+  for(let i=0;i<5;i++)c.lineTo(...path(Math.max(0,f-i*.035)))
+  c.strokeStyle='#79b6c8';c.lineWidth=1.5;c.stroke()
+  const [px,py]=path(f)
+  rect(px-2,py-2,4,4,'#a4d8d5')
+  if(f>.56){
+   const q=(f-.56)/.44
+   c.globalAlpha=.66*Math.sin(Math.PI*q)
+   for(const side of [-1,1]){
+    const a=x+side*(12-4*q)
+    rect(a-1,y-4,2,8,'#b3deda')
+    for(const k of [-1,1])rect(a-(side>0?4:0),y+4*k,4,1.5,'#b3deda')
+   }
+  }
+  c.restore()
+ }
  if(!urban){
  if(live&&!power&&run.energy>=25){
   const [sx,sy]=pickup.anchor(pose)

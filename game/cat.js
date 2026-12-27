@@ -104,7 +104,7 @@ function createCat(image,bpm=110){
   c.closePath();c.clip();c.drawImage(image,40,54,43,31,40,54,43,31)
   c.restore();c.restore();c.restore()
  }
- function draw(c,x,y,ms,scale=1,power=false,quiet=false){
+ function draw(c,x,y,ms,scale=1,power=false,quiet=false,cyber=false){
   const p=pose(ms), age=ms-start, u=age/clips[action][1]
   const pi=Math.PI, sin=Math.sin, cos=Math.cos, white='#fffbe6'
   const dot=(x,y,r,col)=>{c.fillStyle=col;c.fillRect(Math.round(x-r),Math.round(y-r),Math.ceil(2*r),Math.ceil(2*r))}
@@ -124,6 +124,77 @@ function createCat(image,bpm=110){
   c.save();c.translate(x,y);c.scale(scale,scale);c.imageSmoothingEnabled=false
   c.fillStyle='#47317d57';c.beginPath();c.ellipse(p.x,0,29+p.y*.26,5,0,0,2*pi);c.fill()
   c.save()
+  if(cyber){
+   // Compact counterparts to the cloud map's footfalls, rings and dodge trails.
+   const aqua='#83caca',mist='#a4c6de',ink='#589dad'
+   const stroke=(color,w,...pts)=>{
+    c.strokeStyle=color;c.lineWidth=w;c.beginPath()
+    for(const pt of pts)c.lineTo(...pt)
+    c.stroke()
+   }
+   const arc=(cx,cy,r,h,a,b,color)=>{
+    c.beginPath();c.ellipse(cx,cy,r,h,0,a,b);c.strokeStyle=color;c.lineWidth=1.6;c.stroke()
+   }
+   const force=Math.max(0,sin(pi*u))
+   if(p.row===0&&load<.5){
+    for(const side of [-1,1]){
+     const f=((p.rig?cycle:ms/stride)+(side>0?.5:0))%1
+     const x=side*(13+10*f),y=1+f*21
+     c.globalAlpha=.52*sin(pi*f)
+     stroke(aqua,1.8,[x-5,y],[x,y+2],[x+5,y])
+     dot(x+side*7,y+6,1.1,mist)
+    }
+   }
+   if(action==='UP'&&age>=0&&age<555){
+    for(const delay of [0,386]){
+     const f=(age-delay)/(delay?169:315)
+     if(f<0||f>1)continue
+     c.globalAlpha=.63*sin(pi*Math.sqrt(f))
+     for(let i=0;i<4;i++){
+      const a=i*pi/2+.24
+      arc(0,1,18+52*f,4+10*f,a,a+1.12,aqua)
+     }
+    }
+    if(u<1)for(const side of [-1,1]){
+     c.globalAlpha=.58*force
+     const x=side*(29+10*force),y=p.y+1
+     stroke(aqua,2,[x,y+15],[x,y-6],[x-side*5,y-12])
+     dot(x,y+21,1.6,mist);dot(x+side*6,y+9,1,ink)
+    }
+   }
+   if(p.row===2){
+    c.globalAlpha=.64*force
+    for(const side of [-1,1]){
+     for(let i=0;i<2;i++){
+      const x=side*(33+force*(24+i*12)),y=-14+i*10
+      stroke(i?mist:aqua,1.7,[side*13,y],[x-side*8,y],[x,y+5])
+      dot(x+side*6,y+5,1.3,aqua)
+     }
+    }
+    arc(0,3,28+22*force,4,.1,pi-.1,ink)
+   }
+   if(p.row===3||p.row===4){
+    const side=p.row===3?-1:1
+    // A single, faint afterimage. Trails follow the lateral shift.
+    c.globalAlpha=.115*force
+    if(!p.rig)sprite(p.frame,p.row,p.x-side*16*force,p.y)
+    c.globalAlpha=.62*force
+    for(let i=0;i<3;i++){
+     const y=-57+i*16+p.y,x=p.x-side*(32+(i===1?52:33)*force)
+     stroke(i===1?aqua:ink,i===1?2:1.5,[p.x-side*10,y],[x+side*8,y],[x,y+4])
+     dot(x-side*6,y+4,1.4,mist)
+    }
+    for(let i=0;i<2;i++){
+     const x=p.x+side*(41+i*7),y=-40+p.y
+     c.globalAlpha=(.57-i*.25)*force
+     stroke(aqua,2,[x-side*6,y-11],[x,y],[x-side*6,y+11])
+    }
+   }
+   if(p.row===5){
+    c.globalAlpha=.5*force
+    for(const side of [-1,1])stroke(mist,2,[side*25,1],[side*37,1],[side*43,5])
+   }
+  }
   if(!quiet){
   if(p.row===0&&load<.5){
    // One soft trail per footfall, timed to the running cycle.
