@@ -71,7 +71,7 @@
     },
     {
       "time": 8672,
-      "direction": "LEFT"
+      "direction": "RIGHT"
     },
     {
       "time": 9375,
@@ -283,7 +283,7 @@
     },
     {
       "time": 29531,
-      "direction": "UP"
+      "direction": "DOWN"
     },
     {
       "time": 29766,
@@ -311,7 +311,7 @@
     },
     {
       "time": 33281,
-      "direction": "UP"
+      "direction": "DOWN"
     },
     {
       "time": 33750,
@@ -355,7 +355,7 @@
     },
     {
       "time": 38672,
-      "direction": "LEFT"
+      "direction": "RIGHT"
     },
     {
       "time": 39375,
@@ -403,7 +403,7 @@
     },
     {
       "time": 44062,
-      "direction": "UP"
+      "direction": "LEFT"
     },
     {
       "time": 44531,
@@ -555,7 +555,7 @@
     },
     {
       "time": 56250,
-      "direction": "LEFT"
+      "direction": "DOWN"
     },
     {
       "time": 56719,

@@ -117,10 +117,8 @@ function trackSwipe(f,x,y,t){
   f.x=f.px;f.y=f.py;f.dir=null;f.pending=false
   f.t=t-16
  }
- // Ignore stationary touch noise when measuring a pause.
- if(Math.max(Math.abs(x-f.px),Math.abs(y-f.py))>=2){
-  f.px=x;f.py=y;f.last=t
- }
+ // Slow motion still counts as continuous contact between beats.
+ f.px=x;f.py=y;f.last=t
  // Follow the leading edge, so even a short immediate reversal counts.
  const along=f.dir==='RIGHT'?x-f.x:f.dir==='LEFT'?f.x-x:f.dir==='UP'?f.y-y:f.dir==='DOWN'?y-f.y:0
  if(along>0&&along>=Math.max(Math.abs(x-f.x),Math.abs(y-f.y))){

@@ -187,7 +187,7 @@ module.exports={
     },
     {
       "time": 29531,
-      "direction": "UP"
+      "direction": "DOWN"
     },
     {
       "time": 30000,
@@ -259,7 +259,7 @@ module.exports={
     },
     {
       "time": 44062,
-      "direction": "UP"
+      "direction": "LEFT"
     },
     {
       "time": 45000,
@@ -347,7 +347,7 @@ module.exports={
     },
     {
       "time": 56250,
-      "direction": "LEFT"
+      "direction": "DOWN"
     },
     {
       "time": 56719,
