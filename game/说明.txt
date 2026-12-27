@@ -37,4 +37,5 @@ const cat = require('./cat.js')(image)
 判定成功调用 cat.play(direction, nowMs)，失误调用 cat.play('MISS', nowMs)。每帧 cat.draw(ctx, centerX, footY, nowMs)。使用同一时钟，图像先加载完成。新动作立即覆盖旧动作。
 浏览器入口 index.html 通过 HTTP 访问。微信入口 game.js，chart.js 为 normal.json 前加 module.exports= 的副本，改谱需同步。竖屏画布为测试版，未做异形屏和微信胶囊适配。
 
-云团第 4 版始终朝前，动作特效由 cat.js 根据当前动画时间绘制，切换动作时自动清理。
+云团第 5 版始终朝前，动作特效由 cat.js 根据当前动画时间绘制，切换动作时自动清理。
+第 5 版打击反馈。浏览器下方点 PERFECT 或 PERFECT+ 会退出当前曲目并单独试效果。微信自由练习界面可开关打击音。自动演示交替展示两档，手动试拍按原谱面真实误差判定。sound.js 预合成音色，hit0.wav 至 hit3.wav 用于不支持 Web Audio 的平台回退。

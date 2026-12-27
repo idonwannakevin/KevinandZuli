@@ -1,13 +1,13 @@
-function scene(canvas,img,chart,cat,bg){
+function scene(canvas,img,chart,cat,bg,sound){
 const c=canvas.getContext('2d'),names=['RUN','UP','DOWN','LEFT','RIGHT','MISS'],label=['奔跑','跳跃','滑铲','左闪','右闪','失误'],colors=['#fff','#ffcf55','#55e5fc','#bf9aff','#ff95b4','#fff']
 let hit=0,last=-999,index=0,auto=true,grade='',touch=null
-function trigger(name,t,g=''){cat.play(name,t);hit=names.indexOf(name);last=t;grade=g}
+function trigger(name,t,g=''){cat.play(name,t);hit=names.indexOf(name);last=t;grade=g;if(sound&&g)sound.play(g)}
 function reset(a){auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
  while(index<chart.notes.length){
  const n=chart.notes[index]
  if(t<n.time+(auto?0:181))break
- trigger(auto?n.direction:'MISS',auto?n.time:t,auto?'AUTO':'MISS');index++
+ trigger(auto?n.direction:'MISS',auto?n.time:t,auto?(index%2?'PERFECT+':'PERFECT'):'MISS');index++
  }
 }
 function input(dir,t,live){
@@ -74,22 +74,81 @@ function draw(t,live){
  poly([[-18,0],[0,-18],[18,0],[11,7],[6,2],[6,15],[-6,15],[-6,2],[-11,7]],'#302053')
  c.restore()
  }
- const p=(t-last)/430,pose=cat.pose(t)
- if(p>=0&&p<1){
- banner(grade==='AUTO'?label[hit]:grade||label[hit],180,146-15*p,21,'#fff4b6')
- if(live&&hit!==5&&p<.65){
-  c.globalAlpha=1-p/.65
-  for(let i=0;i<10;i++){
-   const x=180+(i%2?1:-1)*(24+125*p),y=422+(i%5-2)*22*p
-   spark(x,y,8,colors[hit]);spark(x,y,4,'#fff')
+ const age=t-last,p=age/430,pose=cat.pose(t),plus=grade==='PERFECT+',perfect=plus||grade==='PERFECT'
+ if(p>=0&&p<1&&perfect){
+  const ink=colors[hit],gold=plus?'#ffb537':'#ffdc6a',white='#fffdec'
+  const dx=[0,0,0,-1,1][hit],dy=[0,-1,1,0,0][hit]
+  const ease=z=>1-(1-Math.min(z,1))**3
+  // Keep the middle of the incoming lane clear, even on a late hit.
+  c.save()
+  if(age<240){
+   const q=age/240,spread=1-(1-q)**2,flash=Math.max(0,1-age/105)
+   c.globalAlpha=1-q
+   for(const side of [-1,1]){
+    const x=180+side*(18+132*spread)
+    rect(x-14,416,28,12,ink);rect(x-10,419,20,6,white)
+    spark(x,422,12+9*flash,gold);spark(x,422,8+6*flash,white)
+   }
+   c.globalAlpha=flash
+   rect(45,418,270,8,white)
+   spark(180,422,23,gold);spark(180,422,17,white)
+   c.globalAlpha=(1-q)**1.4
+   for(let i=0;i<(plus?2:1);i++){
+    c.beginPath();c.ellipse(180,422,24+spread*(114-i*28),4+spread*(22-i*7),0,0,Math.PI*2)
+    c.strokeStyle=i?gold:white;c.lineWidth=3-2*q;c.stroke()
+   }
+   for(let i=0;i<(plus?20:14);i++){
+    const sign=i%2?-1:1,range=(i*17%23)/23
+    const h=12+spread*(33+48*range)
+    const x=180+sign*h+dx*spread*55
+    let y=422+spread*((i*13%43)-21+dy*(14+range*27))+q*q*10
+    if(Math.abs(x-180)<46)y=Math.max(415,y)
+    const size=(1-q)*(6+range*8)
+    c.globalAlpha=Math.min(1,(1-q)*2)
+    if(i%3===0){spark(x,y,size*1.6,gold);spark(x,y,size,white)}
+    else{
+     c.save();c.translate(x,y);c.rotate(sign*(spread*3+i))
+     poly([[0,-size],[size*.56,0],[0,size],[-size*.56,0]],i%2?ink:gold)
+     poly([[0,-size],[size*.56,0],[0,size*.34]],white)
+     c.restore()
+    }
+   }
   }
-  c.globalAlpha=1
- }
+  c.restore()
+  c.save()
+  const zoom=.8+.36*ease(age/62)-.16*ease(Math.max(0,age-62)/120)
+  c.translate(180,145-11*p);c.scale(zoom,zoom)
+  c.globalAlpha=Math.min(1,(1-p)*4)
+  const size=plus?26:24
+  banner(grade,0,2,size,'#dc792d')
+  const fill=c.createLinearGradient(0,-22,0,0)
+  fill.addColorStop(0,white);fill.addColorStop(.46,'#fffaaf');fill.addColorStop(1,gold)
+  banner(grade,0,0,size,fill)
+  for(const side of [-1,1]){
+   const x=side*(plus?93:79)
+   spark(x,-10,10+3*Math.sin(age*.025),gold);spark(x,-10,6,white)
+   if(plus)spark(x+side*9,-18,4,white)
+  }
+  c.restore()
+ }else if(p>=0&&p<1){
+  banner(grade||label[hit],180,146-15*p,21,'#fff4b6')
+  if(live&&hit!==5&&p<.45){
+   c.globalAlpha=1-p/.45
+   for(let i=0;i<8;i++)spark(180+(i%2?1:-1)*(18+140*p),422+(i%4-2)*15*p,6,colors[hit])
+   c.globalAlpha=1
+  }
  }
  cat.draw(c,180,594,t)
- if(grade.startsWith('PERFECT')&&p>=0&&p<.6)spark(180+pose.x,559+pose.y,14*(1-p),'#fffadb')
+ if(perfect&&age>=0&&age<260){
+  const x=180+pose.x*.89,y=558+pose.y+(pose.row===2?17*Math.sin(Math.PI*age/360):0)
+  const f=1-age/260
+  c.save();c.globalAlpha=f
+  spark(x,y,plus?23:17,'#ffcb32');spark(x,y,plus?15:11,'#fffde1')
+  if(plus)for(let i=0;i<4;i++)spark(x+Math.cos(i*1.57+.4)*(30-20*f),y+Math.sin(i*1.57+.4)*(26-17*f),4,'#fff')
+  c.restore()
+ }
  banner(label[pose.row],180,622,14)
 }
-return {input,trigger,down,move,draw,reset,update}
+return {idle:t=>t-last>430,input,trigger,down,move,draw,reset,update}
 }
 if(typeof module!=='undefined')module.exports=scene
