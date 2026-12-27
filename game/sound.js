@@ -51,7 +51,25 @@ function combatSamples(rate,id){
  return data
 }
 // Pre-render once. No decoding or file access on the hit path.
+function victorySound(rate,arrival){
+ const data=new Float32Array(Math.round(rate*(arrival ? .5:.68)))
+ const tones=arrival?[1174.66,1760,2349.32]:[587.33,880,1174.66,1479.98,1760]
+ const attack=arrival?null:combatSamples(rate,11)
+ for(let i=0;i<data.length;i++){
+  const t=i/rate
+  let value=!arrival&&i<attack.length ? .95*attack[i]:0
+  for(let j=0;j<tones.length;j++){
+   const u=t-(arrival ? .012:.028)-j*(arrival ? .052:.069)
+   if(u<0)continue
+   const a=2*Math.PI*tones[j]*u
+   value+=(Math.sin(a)+.21*Math.sin(2.011*a))*Math.min(1,u*450)*Math.exp(-u*(arrival?15:11))*(arrival ? .084:.11)
+  }
+  data[i]=value*Math.min(1,(data.length-i)/(.035*rate))
+ }
+ return data
+}
 function samples(rate,tier){
+ if(tier>=13)return victorySound(rate,tier===14)
  if(tier>=8)return combatSamples(rate,tier)
  if(tier>=5)return rushSamples(rate,tier)
  if(tier===4)return flourish(rate)
@@ -115,14 +133,14 @@ function createSound(wxApi,music){
   if(ac.createGain){
    combatBus=ac.createGain();combatBus.connect(ac.destination)
   }
-  for(let i=0;i<13;i++){
+  for(let i=0;i<15;i++){
    const rate=ac.sampleRate||44100,data=samples(rate,i),clip=ac.createBuffer(1,data.length,rate)
    for(let k=0;k<data.length;k++)data[k]*=level
    clip.getChannelData(0).set(data);clips.push(clip)
   }
  }catch(e){
   ac=null
-  for(let i=0;i<13;i++){
+  for(let i=0;i<15;i++){
    const a=wxApi?wxApi.createInnerAudioContext():new Audio()
    a.volume=level
    a.src='hit'+i+'.wav'+(wxApi?'':'?v=22');fallback.push(a)
@@ -137,7 +155,7 @@ function createSound(wxApi,music){
   rush=null
  }
  function play(g,late=0){
-  const i=['GOOD','GREAT','PERFECT','PERFECT+','RESONANCE','RISE128','RISE110','WIND','BLADE','GUARD','LAUNCH','IMPACT','BREAK'].indexOf(g)
+  const i=['GOOD','GREAT','PERFECT','PERFECT+','RESONANCE','RISE128','RISE110','WIND','BLADE','GUARD','LAUNCH','IMPACT','BREAK','SHATTER','ABSORB'].indexOf(g)
   if(i<0||!enabled)return
   try{
    const rushClip=i>=5&&i<=7,combat=i>=8

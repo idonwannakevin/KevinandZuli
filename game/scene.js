@@ -155,7 +155,7 @@ let vibration=true,lastBuzz=-Infinity,lastWall=-Infinity,previousPerfect=-Infini
 try{vibration=storage.get(motorKey)!=='off'}catch(e){}
 function combatFeedback(kind,t){
  if(sound)sound.play(kind)
- const impact=kind==='IMPACT'
+ const impact=kind==='IMPACT'||kind==='SHATTER'
  if(!impact&&battle.contactSoon(t,kind==='BLADE'?380:265))return
  buzz(t,impact,kind)
 }
@@ -167,15 +167,15 @@ function buzz(t,strong,kind=''){
   previousPerfect=t
  }
  // One pulse per cluster. Leave room for the incoming counterstrike.
- const cooldown=kind==='IMPACT'?175:kind==='BLADE'?440:kind?360:strong||chain<3?400:780
- if(!kind&&battle&&(battle.contactSoon(t)||(!strong&&battle.bladeSoon(t))))return
+ const cooldown=kind==='SHATTER'?115:kind==='IMPACT'?175:kind==='BLADE'?440:kind?360:strong||chain<3?400:780
+ if(!kind&&battle&&(battle.contactSoon(t)||(!strong&&(battle.bladeSoon(t)||battle.absorbing(t)))))return
  if(t-lastBuzz<cooldown||now-lastWall<cooldown)return
  if(!strong&&(auto||cues.some(([stamp,type])=>type==='WIND'&&Math.abs(t-stamp)<440)))return
  try{
   lastBuzz=t;lastWall=now
   const medium=kind==='GUARD'||kind==='BREAK'
   if(nativeMotor)wx.vibrateShort({type:strong?'heavy':medium?'medium':'light',fail:()=>{}})
-  else navigator.vibrate(kind==='IMPACT'?42:strong?32:medium?18:kind==='BLADE'?7:10)
+  else navigator.vibrate(kind==='SHATTER'?52:kind==='IMPACT'?42:strong?32:medium?18:kind==='BLADE'?7:10)
  }catch(e){}
 }
 const tones=['','#ffe09b','#94e3eb','#c7b9fa','#ffb9c9']
@@ -733,7 +733,7 @@ function draw(t,live){
  }
  if(battle&&live){
   if(battle.b.mode==='pick'){battle.overlay(c,box,text,rect);return}
-  battle.hud(c,t,box,text,rect)
+  battle.hud(c,t,box,text,rect,urban&&!cityFX,run)
  }else if(urban&&(live||power)){
   box(29,55,302,55,'#15293d')
   text(live?(auto?'演示  ':'')+'背包  '+run.total:'共鸣预览',90,77,13,'#dcfcff')
@@ -938,11 +938,11 @@ function draw(t,live){
  const cycle=beat+.5*(distance(first)+distance(second))
  cat.pace(intensity,cycle,charge,launch)
  const age=t-last,p=age/(live&&hit===5?125:430),pose=cat.pose(t),plus=grade==='PERFECT+',perfect=plus||grade==='PERFECT'
- if(urban&&p>=0&&p<1){
+ if((urban||battle&&live)&&p>=0&&p<1){
   c.save()
   c.globalAlpha=Math.min(1,(1-p)*3)
-  c.lineWidth=4;c.font='bold 18px sans-serif';c.textAlign='center';c.strokeStyle='#100c30';c.strokeText(grade||label[hit],180,141)
-  text(grade||label[hit],180,141,18,plus?'#ff94d8':perfect?'#6afff8':'#b0c2d2')
+  c.lineWidth=4;c.font='bold 18px sans-serif';c.textAlign='center';c.strokeStyle='#100c30';c.strokeText(grade||label[hit],180,battle&&live?158:141)
+  text(grade||label[hit],180,battle&&live?158:141,18,plus?'#ff94d8':perfect?'#6afff8':'#b0c2d2')
   if(cityFX&&live&&perfect&&age<210){
    const f=age/210
    c.globalAlpha=.68*(1-f*f)
@@ -1239,7 +1239,7 @@ function draw(t,live){
   banner('结束预览',180,623,14)
  }
  if(!power)banner(pose.rig>.5&&pose.row===0?"冲刺":label[pose.row],180,622,14)
- if(battle&&live)battle.effects(c,t,urban&&!cityFX)
+ if(battle&&live)battle.effects(c,t,urban&&!cityFX,pickup.anchor(pose))
  if(battle&&live&&battle.b.mode==='ready')battle.overlay(c,box,text,rect)
  if(panel){
   const result=panel==='result',counts=result?run.items:bag

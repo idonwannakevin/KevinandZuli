@@ -78,16 +78,27 @@ function createBattle(chart,transport){
    const flight=Math.min(315,Math.max(145,until-65))
    shot={start:t,end:t+flight,origin,damage,loss:previousHP-b.hp}
   }else hitAt=t
-  if(!b.hp)downAt=burst?shot.end:t
+  if(!b.hp){
+   downAt=burst?shot.end:t
+   if(!burst&&shot&&shot.end>t)shot.end=t
+  }
   b.flash=t;b.log=(burst?'反击 ':marked[i]?'格挡 ':'')+'−'+damage
  }
  // Poll the same timestamps as the flight renderer, never use wall-time timers.
- let nextBlade=0
+ let nextBlade=0,broken=false,absorbed=false
  function feedback(t,emit){
   if(b.mode!=='play'||!Number.isFinite(t))return
+  if(!broken&&t>=downAt){
+   broken=true
+   if(t-downAt<150)emit('SHATTER',t)
+  }
+  if(!absorbed&&t>=downAt+1370){
+   absorbed=true
+   if(t-downAt-1370<150)emit('ABSORB',t)
+  }
   if(shot&&!shot.landed&&t>=shot.end){
    shot.landed=true
-   if(t-shot.end<105)emit('IMPACT',t)
+   if(shot.end!==downAt&&t-shot.end<105)emit('IMPACT',t)
   }
   if(block&&!block.sent&&t>=block.t){
    block.sent=true
@@ -103,6 +114,7 @@ function createBattle(chart,transport){
   }
  }
  function contactSoon(t,windowMs=380){return shot&&!shot.landed&&shot.end>=t&&shot.end-t<windowMs}
+ function absorbing(t){return t>=downAt+945&&t<downAt+1370}
  function bladeSoon(t){
   const next=attacks[nextBlade]
   return b.hp&&next&&next.time-375-t<190&&next.time-375>=t
@@ -150,8 +162,75 @@ function createBattle(chart,transport){
   if(!b.hp||b.mode!=='play')return null
   return attacks.find(a=>a.time>=t-225&&a.time-t<=660&&(!block||block.i!==a.i))
  }
- function hud(c,t,box,text,rect){
-  box(12,13,336,101,'#26214a')
+ // The flying body is articulated about the shoulders and wing knuckles.
+ function creature(c,t,fold,sweep,kick,flash,quiet){
+  const age=t-downAt
+  if(age>280)return
+  const phase=t/beat*Math.PI*2
+  const fall=Math.min(1,Math.max(0,age/280))
+  const flap=quiet?0:Math.sin(phase)
+  const ink='#100e32',shell=flash?'#fff':rose,edge=flash?'#fff':'#c8afff'
+  const poly=(pts,col)=>{
+   c.fillStyle=col;c.beginPath();for(const pt of pts)c.lineTo(...pt);c.closePath();c.fill()
+  }
+  c.save()
+  c.translate(180+(quiet?0:5*Math.sin(phase*.25)),96+flap*2+5*sweep-7*kick)
+  c.scale(1-.78*fall,1-.7*fall)
+  c.globalAlpha=1-fall*fall
+  c.rotate(-kick*.15)
+  c.lineJoin='round'
+  for(const sign of [-1,1]){
+   c.save();c.scale(sign,1)
+   c.translate(14,1);c.rotate(-.08*flap-.22*fold+.16*sweep)
+   // Serrated flight feathers swivel below the upper armour.
+   c.save();c.translate(30,-16);c.rotate(-.24*flap-.24*fold+.47*sweep)
+   for(let k=2;k>=0;k--){
+    const x=52-11*k,y=13+10*k
+    poly([[-6,1],[x,-6+7*k],[x-11,y],[x-18,y-6],[1,24]],ink)
+    poly([[0,6],[x-4,-3+7*k],[x-12,y-3],[x-18,y-9],[3,23]],k===1?'#7351ce':'#452980')
+    stroke(c,[[x-5,1+7*k],[x-13,y-5]],k===b.phase-1?blue:edge,2)
+   }
+   poly([[-3,-5],[27,-5],[61,-14],[44,1],[20,5],[0,6]],ink)
+   poly([[0,-3],[26,-3],[56,-11],[32,0],[6,3]],shell)
+   c.restore()
+   poly([[-4,-3],[29,-24],[42,-14],[27,13],[7,19]],ink)
+   poly([[0,-1],[29,-20],[36,-14],[21,10],[4,14]],'#542c97')
+   poly([[1,2],[30,-16],[18,6],[7,10]],'#ad7ef6')
+   stroke(c,[[1,-3],[28,-21],[34,-17]],shell,3)
+   stroke(c,[[5,12],[23,7],[30,-5]],blue,1.6)
+   ring(c,30,-15,5,ink,4);ring(c,30,-15,4,edge,2)
+   // Claws and split tail fins.
+   poly([[-13,17],[0,9],[7,23],[0,21],[-2,31]],ink)
+   poly([[-8,16],[-1,13],[3,20],[-1,18],[-3,25]],shell)
+   poly([[-9,15],[-1,24],[-11,36+flap*2]],'#9764dd')
+   c.restore()
+  }
+  poly([[-18,4],[0,-8],[18,4],[12,24],[0,34],[-12,24]],ink)
+  poly([[-14,7],[0,4],[14,7],[8,22],[0,30],[-8,22]],'#643da9')
+  poly([[-12,10],[0,15],[12,10],[7,21],[0,25],[-7,21]],'#211444')
+  // Helmet, luminous visor and ear inserts.
+  poly([[-27,-29],[-10,-19],[0,-23],[10,-19],[27,-29],[23,5],[12,15],[0,19],[-12,15],[-23,5]],ink)
+  poly([[-24,-25],[-9,-16],[0,-20],[9,-16],[24,-25],[20,3],[10,12],[0,15],[-10,12],[-20,3]],shell)
+  poly([[-20,-18],[-10,-11],[0,-14],[10,-11],[20,-18],[17,2],[8,9],[0,12],[-8,9],[-17,2]],flash?'#6050a4':ink)
+  for(const sign of [-1,1]){
+   if(kick>.25)stroke(c,[[sign*13,-7],[sign*6,-2],[sign*13,1]],'#fff',3)
+   else poly([[sign*3,-3],[sign*16,-9],[sign*12,0],[sign*6,2]],fold+sweep>.1?rose:blue)
+  }
+  poly([[-4,4],[4,4],[0,8]],'#ffadcf')
+  flare(c,0,-15,4,'#fff')
+  flare(c,0,20,8+fold*5,fold>.1?rose:blue);flare(c,0,20,4,'#fff')
+  if(fold>0)ring(c,0,20,18-6*fold,rose,2)
+  c.restore()
+ }
+ function hud(c,t,box,text,rect,quiet,run){
+  if(run&&t-downAt>=1780){
+   box(10,6,340,50,'#26214a')
+   text('✦ 夜翼已击破',72,36,14,'#ffec99')
+   text('背包 '+run.total,177,36,14,'#7dfaf1')
+   text(run.score+' 分',283,36,14,'#fff')
+   rect(20,54,320*Math.min(1,t/chart.durationMs),2,'#70b7d9')
+   return
+  }
   const attack=telegraph(t),left=attack?attack.time-t:Infinity
   const fold=Math.max(0,Math.min((660-left)/250,(left-310)/100))
   const sweep=left<=390?Math.max(0,1-Math.abs(310-left)/120):0
@@ -160,26 +239,82 @@ function createBattle(chart,transport){
   const normal=t>=hitAt&&t-hitAt<135
   const kick=heavy?Math.sin(Math.PI*Math.min(1,impact/180))*Math.exp(-impact/190):normal ? .28*(1-(t-hitAt)/135):0
   const hp=b.hp+(impact<0?shot.loss:0)
+  creature(c,t,fold,sweep,kick,t>=downAt|| (heavy?impact<85:normal&&t-hitAt<35),quiet)
+  box(10,6,340,50,'#26214a')
+  text(hp?'夜翼 '+b.phase+'/3':'已击破',51,26,13,'#ffe3f4')
+  text(hp+' / '+max,304,26,12,'#fff')
+  rect(89,17,172,8,'#574065')
+  if(heavy)rect(89,17,172*(hp+shot.loss*(1-impact/310))/max,8,'#fff')
+  rect(89,17,172*hp/max,8,'#ff61aa')
+  text('盾 '+b.shield,48,46,13,block&&block.miss&&t-block.t<260?rose:'#71fff7')
+  text('反击',104,46,12,'#d7eaff')
+  for(let k=0;k<b.counter;k++)rect(124+k*14,37,11,8,k<b.charge?blue:'#564f81')
+  const label=!hp?(t-downAt<1370?'夜翼破碎':'星光入包'):block&&block.miss&&t-block.t<200?'破盾 −1':heavy?'重击 −'+shot.damage:impact<0?'反击发射':age<300?b.log:left<390?'刃光来袭':'★ 漏接扣盾'
+  text(label,276,46,13,heavy||impact<0?blue:'#ffe49e')
+  rect(20,54,320*Math.min(1,t/chart.durationMs),2,'#70b7d9')
+  if(t>downAt+320){
+   c.save();c.globalAlpha=Math.min(1,(t-downAt-320)/150)
+   c.font='bold 18px sans-serif';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#211739'
+   const msg=t-downAt<1500?'✦ 夜翼击破 ✦':'✦ 胜利冲刺 ✦'
+   c.strokeText(msg,180,102);text(msg,180,102,18,'#fff3af')
+   c.restore()
+  }
+ }
+ function victory(c,t,pack,quiet){
+  const age=t-downAt
+  if(age<0||age>1780)return
+  const [px,py]=pack
+  const count=quiet?8:21
   c.save()
-  if(t>downAt+280)c.globalAlpha=.35
-  face(c,50+5*sweep-10*kick,54+7*sweep-14*kick+2*fold,.94+fold*.08,heavy?impact<105:normal&&t-hitAt<55,t/beat,fold,sweep,kick)
-  if(fold>0){
-   c.globalAlpha=fold
-   ring(c,50,53,35-10*fold,rose,2)
-   for(let j=0;j<4;j++)flare(c,50+30*Math.cos(t*.01+j*Math.PI/2),53+30*Math.sin(t*.01+j*Math.PI/2),4,rose)
+  if(age<330){
+   const f=age/330
+   c.globalAlpha=(1-f)**2
+   stroke(c,[[180-90*f,97],[180+90*f,97]],blue,4)
+   flare(c,180,97,32*(1-f),'#fff')
+   c.globalAlpha=1
+  }
+  for(let i=0;i<count;i++){
+   const k=i/(count-1),angle=i*2.4,r=24+(i*19%59)
+   const delay=30+(i*17%95),dt=age-delay
+   if(dt<0)continue
+   const x0=180+Math.sin(angle)*r,y0=96+16*Math.cos(angle)
+   const x1=180+Math.sin(angle)*(r+39),y1=96+32*Math.cos(angle)
+   const offset=200+310*k,duration=1050-100*k
+   const f=(dt-offset)/duration
+   if(f>=1)continue
+   const tint=i%5===0?'#ff8bcd':i%2?blue:'#ffedac'
+   if(f<0){
+    const u=1-(1-dt/offset)**3
+    c.save();c.translate(x0+(x1-x0)*u,y0+(y1-y0)*u);c.rotate(angle+u*3)
+    const w=4+3*(1-u)
+    if(u<.88){
+     c.fillStyle=tint;c.beginPath();c.moveTo(-w,-3);c.lineTo(w*1.6,0);c.lineTo(0,5);c.closePath();c.fill()
+    }else flare(c,0,0,w,tint)
+    c.restore()
+   }else{
+    // Fly out through the upper sky, around the line, then home to the live pack anchor.
+    const lane=285+42*k
+    const points=[[0,x1,y1],[.22,266+32*k,80+42*k],[.32,lane,146],[.55,315+18*k,314],[.66,346,396],[.72,346,451],[.82,308,490+32*k],[.91,px+(300-px)*.58,py+18*Math.sin(angle)],[1,px,py]]
+    const pos=u=>path(points,u)
+    const [x,y]=pos(f)
+    if(!quiet){
+     c.globalAlpha=.48;stroke(c,[pos(f-.028),pos(f-.014),[x,y]],tint,1.8)
+     c.globalAlpha=1
+    }
+    flare(c,x,y,4+i%4,tint);flare(c,x,y,2.4,'#fff')
+   }
+  }
+  if(age>1190){
+   const u=(age-1190)/590,s=Math.sin(Math.PI*u)
+   c.globalAlpha=s
+   ring(c,px,py,12+16*u,blue,2.5)
+   for(let i=0;i<5;i++){
+    const a=6.283*i/5+u*.85
+    flare(c,px+24*Math.cos(a),py+24*Math.sin(a),6*s,'#fff4aa')
+   }
+   flare(c,px,py,12*s,'#fff')
   }
   c.restore()
-  text(hp?'夜翼  ·  '+b.phase+'/3':'夜翼已击破',143,39,14,'#ffe3f4')
-  text(hp+' / '+max,282,39,13,'#fff')
-  rect(94,49,232,8,'#574065')
-  if(heavy)rect(94,49,232*(hp+shot.loss*(1-impact/310))/max,8,'#fff')
-  rect(94,49,232*hp/max,8,'#ff61aa')
-  text('盾 '+b.shield,48,96,15,block&&block.miss&&t-block.t<260?rose:'#71fff7')
-  text('反击',111,95,13,'#d7eaff')
-  for(let k=0;k<b.counter;k++)rect(132+k*16,85,12,10,k<b.charge?blue:'#564f81')
-  const label=block&&block.miss&&t-block.t<200?'破盾 −1':heavy?'重击 −'+shot.damage:!hp?'胜利冲刺':impact<0?'反击发射':age<300?b.log:left<390?'刃光来袭':'★ 漏接扣盾'
-  text(label,266,96,13,heavy||impact<0?blue:'#ffe49e')
-  rect(94,67,232,2,'#514577');rect(94,67,232*Math.min(1,t/chart.durationMs),2,'#70b7d9')
  }
  // A rounded polyline parameterised by segment time, outside the chart column.
  function path(knots,u){
@@ -202,19 +337,19 @@ function createBattle(chart,transport){
   flare(c,...head,quiet?7:12,tint);flare(c,...head,7,'#fff')
   c.restore()
  }
- function effects(c,t,quiet){
+ function effects(c,t,quiet,pack=[180,555]){
   if(b.mode!=='play')return
   c.save()
   // Hard exclusion for scrolling notes, judgement text, left guide and hit line.
   c.beginPath()
-  c.rect(0,0,360,122);c.rect(0,122,93,55)
-  c.rect(260,122,100,278);c.rect(337,400,23,50);c.rect(0,450,360,190)
+  c.rect(0,57,360,78)
+  c.rect(260,135,100,265);c.rect(337,400,23,50);c.rect(0,450,360,190)
   c.clip()
   c.lineCap='round';c.lineJoin='round'
   const a=telegraph(t)
   if(a&&a.time-t<=375){
    const u=Math.min(1,1-(a.time-t)/375)
-   const track=[[0,54,52],[.08,77,20],[.14,106,13],[.45,302,13],[.51,340,36],[.62,342,132],[.72,302,206],[1,293,373]]
+   const track=[[0,180,116],[.20,263,78],[.38,323,96],[.5,340,142],[.72,302,206],[1,293,373]]
    bolt(c,track,u,rose,quiet)
    const [x,y]=path(track,u)
    if(u>.56){
@@ -244,7 +379,7 @@ function createBattle(chart,transport){
   if(shot&&t>=shot.start){
    const [x,y]=shot.origin,u=(t-shot.start)/(shot.end-shot.start)
    if(u<1){
-    const track=[[0,x,y],[.14,298,y-18],[.2,333,482],[.25,347,454],[.36,347,397],[.52,322,240],[.61,297,157],[.68,260,118],[.87,89,118],[.92,77,99],[.96,73,71],[1,50,54]]
+    const track=[[0,x,y],[.14,298,y-18],[.2,333,482],[.25,347,454],[.36,347,397],[.52,322,240],[.61,297,157],[.76,270,121],[1,180,110]]
     bolt(c,track,u,blue,quiet)
     if(u<.36){
      c.globalAlpha=1-u/.36
@@ -253,18 +388,19 @@ function createBattle(chart,transport){
    }else if(t-shot.end<300){
     const p=(t-shot.end)/300
     c.globalAlpha=(1-p)**1.4
-    ring(c,50,54,10+Math.sqrt(p)*35,blue,3-2*p)
+    ring(c,180,105,10+Math.sqrt(p)*35,blue,3-2*p)
     for(let i=0;i<(quiet?4:10);i++){
      const v=i*2.4,r=(21+25*p)*(i%2 ? .83:1)
-     const ray=d=>[50+Math.cos(v)*d,54+Math.sin(v)*d]
+     const ray=d=>[180+Math.cos(v)*d,105+Math.sin(v)*d]
      stroke(c,[ray(r-10),ray(r)],i%2?blue:'#fff',3)
     }
     if(p<.44){
-     c.translate(50,54);c.rotate(-.65);c.scale(1.7,.67)
-     flare(c,0,0,24*(1-p),blue);flare(c,0,0,16*(1-p),'#fff')
+     c.save();c.translate(180,105);c.rotate(-.65);c.scale(1.7,.67)
+     flare(c,0,0,24*(1-p),blue);flare(c,0,0,16*(1-p),'#fff');c.restore()
     }
    }
   }
+  c.globalAlpha=1;victory(c,t,pack,quiet)
   c.restore()
  }
  function overlay(c,box,text,rect){
@@ -291,6 +427,6 @@ function createBattle(chart,transport){
   if(b.picked.length)text('已装备  '+b.picked.map(i=>skills[i][0]).join('  ·  '),180,528,13,'#84f7eb')
   text('退出挑战',180,589,15,'#e1dbfa')
  }
- return {b,marked,tap,hold,resolve,feedback,contactSoon,bladeSoon,hud,overlay,effects}
+ return {b,marked,tap,hold,resolve,feedback,contactSoon,absorbing,bladeSoon,hud,overlay,effects}
 }
 if(typeof module!=='undefined')module.exports=createBattle
