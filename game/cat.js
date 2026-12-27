@@ -6,7 +6,7 @@ function createCat(base,bpm=110,nightSkin=null){
  let wind=0,cycle=0,carry=null,load=0,thrust=0
  const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
  function pace(strength,clock,charge=0,launch=0){wind=strength;cycle=clock;load=charge;thrust=launch}
- let clipMs=stride
+ let clipMs=stride,track=null
  function play(name,ms,untilNext=Infinity){
   const prev=name!=='RUN'&&ms>=start?pose(ms):null
   carry=prev&&(wind>0||prev.row>0)?{jump:prev.jump,slide:prev.slide,bank:prev.bank}:null
@@ -26,7 +26,7 @@ function createCat(base,bpm=110,nightSkin=null){
   // Let a slide flow into the crouch without applying its full depth twice.
   const brace=load*(1-slide)*(1-jump)*(1-.8*Math.abs(bank))
   const drive=thrust*(1-.9*jump)*(1-.65*slide)
-  return {row,frame:Math.floor(t*8),x:74*bank,y:-46*jump-18*drive,brace,drive,jump,slide,bank,wind,cycle,rig,
+  return {row,frame:Math.floor(t*8),x:track?track(ms)+7*bank:74*bank,y:-46*jump-18*drive,brace,drive,jump,slide,bank,wind,cycle,rig,
    packX:64+bank*11+1.6*Math.sin(cycle*2*Math.PI),packY:71+16*brace-4*drive+slide*20-jump*3+1.9*Math.cos(cycle*4*Math.PI)}
  }
  // Articulated rear-view sprint. Coordinates are local to the 128px sprite cell.
@@ -265,7 +265,7 @@ function createCat(base,bpm=110,nightSkin=null){
     c.globalAlpha=(4-i)*.085*Math.min(1,(1-u)*5)
     sprite(past.frame,past.row,past.x,0)
    }
-   const dir=Math.sign(p.x||1),power=sin(pi*u)
+   const dir=Math.sign(p.bank||p.x||1),power=sin(pi*u)
    c.globalAlpha=power
    for(let i=0;i<6;i++){
     const h=-73+i*12,tail=p.x-dir*(65+21*(i%3))
@@ -295,6 +295,6 @@ function createCat(base,bpm=110,nightSkin=null){
   }
   c.restore()
  }
- return {play,pose,draw,pace}
+ return {play,pose,draw,pace,track:f=>{track=f}}
 }
 if(typeof module!=='undefined')module.exports=createCat

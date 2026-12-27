@@ -413,19 +413,20 @@ function createBattle(chart,transport){
   flare(c,...head,quiet?7:12,tint);flare(c,...head,7,'#fff')
   c.restore()
  }
- function effects(c,t,quiet,pack=[180,555]){
+ function effects(c,t,quiet,pack=[180,555],tri=false){
   if(b.mode!=='play')return
   c.save()
   // Hard exclusion for scrolling notes, judgement text, left guide and hit line.
   c.beginPath()
   c.rect(0,57,360,78)
-  c.rect(260,135,100,265);c.rect(337,400,23,50);c.rect(0,450,360,190)
+  if(tri){c.rect(321,135,39,265);c.rect(340,400,20,84);c.rect(0,484,360,156)}
+  else{c.rect(260,135,100,265);c.rect(337,400,23,50);c.rect(0,450,360,190)}
   c.clip()
   c.lineCap='round';c.lineJoin='round'
   const a=telegraph(t)
   if(a&&a.time-t<=375){
    const u=Math.min(1,1-(a.time-t)/375)
-   const track=[[0,180,116],[.20,263,78],[.38,323,96],[.5,340,142],[.72,302,206],[1,293,373]]
+   const track=[[0,180,116],[.20,263,78],[.38,323,96],[.5,340,142],[.72,tri?339:302,206],[1,tri?340:293,373]]
    if(b.phase>=2&&!quiet){
     // All blades converge on the same beat at the same guard point.
     const count=b.phase===3?2:1
@@ -461,7 +462,7 @@ function createBattle(chart,transport){
    }
   }
   if(block&&t>=block.t&&t-block.t<260){
-   const u=(t-block.t)/260,x=293,y=375
+   const u=(t-block.t)/260,x=tri?340:293,y=375
    c.globalAlpha=1-u
    if(!block.miss){
     stroke(c,[[x-24,y-12],[x,y-22],[x+24,y-12],[x+18,y+9],[x,y+21],[x-18,y+9],[x-24,y-12]],blue,3)
@@ -478,7 +479,7 @@ function createBattle(chart,transport){
   if(shot&&t>=shot.start){
    const [x,y]=shot.origin,u=(t-shot.start)/(shot.end-shot.start)
    if(u<1){
-    const track=[[0,x,y],[.14,298,y-18],[.2,333,482],[.25,347,454],[.36,347,397],[.52,322,240],[.61,297,157],[.76,270,121],[1,180,110]]
+    const track=[[0,x,y],[.14,298,y-18],[.2,333,482],[.25,347,454],[.36,347,397],[.52,tri?340:322,240],[.61,tri?331:297,157],[.76,270,121],[1,180,110]]
     bolt(c,track,u,blue,quiet)
     if(u<.36){
      c.globalAlpha=1-u/.36

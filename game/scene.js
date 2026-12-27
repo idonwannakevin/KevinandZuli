@@ -25,6 +25,35 @@ if(hard)for(let i=0;i<chart.notes.length;i++){
  routes.push(route)
  for(let j=start;j<=i;j++)links[j]=route
 }
+const rails=(typeof module!=='undefined'?require('./rails.js'):makeRails)(chart,links)
+const hasHome=chart.audio==='full/insomnia.mp3'
+let lobby=hasHome
+const bestKey=()=> 'cloudcat.best.insomnia.'+(multi?'rails':'solo')
+const scoreCache={}
+function best(){
+ const k=bestKey()
+ if(scoreCache[k]===undefined){
+  try{scoreCache[k]=+storage.get(k)||0}catch(e){scoreCache[k]=0}
+ }
+ return scoreCache[k]
+}
+function homeAction(x,y){
+ if(panel||!lobby||!hasHome)return ''
+ if(y>=372&&y<=425){setMulti(x<180);return 'handled'}
+ if(y>=516&&y<=582)return x<221?'start':'boss'
+ if(y>582){
+  if(x<180)return 'auto'
+  lobby=false;return 'handled'
+ }
+ return 'handled'
+}
+let multi=true,modeKey='cloudcat.rails.v1'
+try{multi=storage.get(modeKey)!=='solo'}catch(e){}
+function setMulti(v){
+ multi=!!v
+ try{storage.set(modeKey,multi?'multi':'solo')}catch(e){}
+ return multi
+}
 function traceHit(t,finger){
  const group=links[index]
  if(!group||(!auto&&!finger)){trace.count=0;return}
@@ -139,11 +168,13 @@ function advanceHunt(t){
 }
 function finish(){
  if(finished)return
+ if(cat.track)cat.track(null)
  finished=true
  clearRush()
  if(!battle)update(Infinity)
  learnRun()
  if(!auto){
+  if(hasHome&&!hunt&&!battle&&run.score>best())try{storage.set(bestKey(),run.score);scoreCache[bestKey()]=run.score}catch(e){}
   try{const counts=readBag(true).map((n,i)=>n+run.items[i])
   storage.set(key(),JSON.stringify(counts));saved=true}catch(e){saved=false}
  }
@@ -211,13 +242,17 @@ const cameraKey='cloudcat.camera.v1'
 let camera=true
 try{camera=storage.get(cameraKey)!=='off'}catch(e){}
 function menu(x,y,t){
+ if(hasHome&&!panel&&!lobby&&previewEnd<=t&&y>597){lobby=true;return true}
  if(panel){
-  if(y>=416&&y<=487){panel='';touch=null;hunt=null;battle=null}
+  if(y>=416&&y<=487){if(panel==='result')lobby=hasHome;panel='';touch=null;hunt=null;battle=null}
   return true
  }
  if(previewEnd>t){
   if(y>595&&x>110&&x<250){previewEnd=-1;return true}
   return false
+ }
+ if(y>=308&&y<=346&&x>=17&&x<=343){
+  setMulti(x<180);touch=null;return true
  }
  if(y>=437&&y<=482&&x>=10&&x<=104){
   urban=!urban
@@ -252,13 +287,14 @@ function menu(x,y,t){
  return false
 }
 function trigger(name,t,g='',offset=0){
+ if(multi&&g&&!finished&&chart.notes[index])rails.hit(index,name,g,t,run)
  if(battle&&g&&!finished)battle.resolve(index,g,t,pickup.anchor(cat.pose(t)))
  delta=auto||!g||name==='MISS'?null:Math.round(offset);const next=chart.notes[index+1]
  if(name!=='MISS'||!g)cat.play(name,t,g&&next?Math.max(180,next.time-t):Infinity)
- hit=names.indexOf(name);last=t;grade=g;if(!urban)pickup.add(t,hit,g,notes&&notes.effect,offset)
+ hit=names.indexOf(name);last=t;grade=g;if(!urban)pickup.add(t,hit,g,notes&&notes.effect,offset,multi?rails.row(index):0)
  else if(cityFX&&rules[g]){
   if(parcels.length>=3)parcels.shift()
-  parcels.push({time:t,id:hit-1})
+  parcels.push({time:t,id:hit-1,x:multi?180+95*rails.row(index):154})
  }
  if(sound&&g)sound.play(g)
  if(battle&&g&&!finished)battle.feedback(t,combatFeedback)
@@ -279,6 +315,8 @@ function clearRush(){
  if(sound&&sound.stopRush)sound.stopRush()
 }
 function reset(a,sync){
+ rails.reset()
+ if(cat.track)cat.track(multi&&sync?t=>rails.offset(t):null)
  battle=null;hunt=null;calibration=sync||null
  bias=calibration&&!a?calibration.profile():[0,0]
  batches=[[],[]];learned=false;report='';stray=false
@@ -301,10 +339,11 @@ function update(t){
  // Give a delayed swipe time to arrive without expiring an unadjusted key input early.
  const wait=touch?Math.max(0,bias[turnHeld()?1:0]):0
  if(t<n.time+(auto?0:windowMs+wait+1+(touch&&touch.pending&&t-touch.last<48&&t-touch.t<185?90:0)))break
- if(auto)award(n.direction,index%2?'PERFECT+':'PERFECT',n.time)
+ const expected=multi?rails.bot(index):n.direction
+ if(auto)award(expected,index%2?'PERFECT+':'PERFECT',n.time)
  if(auto)traceHit(n.time)
  else{trace.count=0;chain=0;previousPerfect=-Infinity;stray=false}
- trigger(auto?n.direction:'MISS',auto?n.time:t,auto?(index%2?'PERFECT+':'PERFECT'):'MISS')
+ trigger(auto?expected:'MISS',auto?n.time:t,auto?(index%2?'PERFECT+':'PERFECT'):'MISS')
  index++
  }
 }
@@ -322,7 +361,7 @@ function input(dir,t,live,finger=false){
  const kind=turnHeld()?1:0
  const residual=t-n.time-(finger?bias[kind]:0)
  if(Math.abs(residual)>windowMs)return
- if(dir!==n.direction){stray=true;return}
+ if(multi?!rails.accept(index,dir):dir!==n.direction){stray=true;return}
  // Exclude corrections, taps inside a broken chain and non-gesture inputs.
  if(finger&&!stray&&(kind||!links[index]||index===links[index].start)){
   batches[kind].push({error:residual,group:links[index]&&links[index].start})
@@ -711,6 +750,11 @@ function draw(t,live){
   if(urban){text(str,x,y+1,size,'#0e2031');text(str,x,y,size,color==='#fff5b4'||color==='#fff19a'?'#ff8fd4':'#e2f6ff');return}
   c.font='900 '+size+'px sans-serif';c.textAlign='center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#463877';c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
  }
+ if(hasHome&&lobby&&!live&&!panel){
+  if(cat.track)cat.track(null)
+  rails.home(c,t,{urban,cat,notes,multi,quiet:urban&&!cityFX,best:best(),text})
+  return
+ }
  if(!battle||!live)banner(battle?'夜翼挑战':hunt&&panel?'星轨寻宝':power?'✦ 星光共鸣 ✦':chart.insomnia?chart.title:hard?'霓虹跃迁 · 困难':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
  function box(x,y,w,h,fill,border='#fff3cf'){
   if(urban){
@@ -809,7 +853,7 @@ function draw(t,live){
   banner('我的背包',100,380,15)
   banner(power?'结束预览':'星光共鸣预览',260,380,15,'#fff19a')
  }
- if(!live&&!power&&!panel){banner('云团  ·  动作练习',180,73,12);box(43,85,84,28,'#514080');box(233,85,84,28,'#514080');banner('自动演示',85,106,14);banner('手动试拍',275,106,14)}
+ if(!live&&!power&&!panel){banner(multi?'左右换轨  ·  上下原轨  ·  双箭头任选':'云团  ·  经典单轨',180,73,12);box(43,85,84,28,'#514080');box(233,85,84,28,'#514080');banner('自动演示',85,106,14);banner('手动试拍',275,106,14)}
  if(!live&&!panel&&!power){
   if(t-last>430){
    box(12,133,104,28,'#514080')
@@ -830,6 +874,11 @@ function draw(t,live){
   banner('星轨寻宝',293,464,14)
  }
  const lineY=422
+ const tri=multi&&live
+ const railUI=tri?{urban,line:lineY,notes,colors:urban?cityTones:tones,quiet:urban&&!cityFX,
+   marked:battle&&battle.b.hp&&battle.marked,text,linked:links,traceAt:trace.at,delta,age:t-last,
+   route:links[index]||routes.find(r=>t>=r.first-1020&&t<r.first)}:null
+ if(tri){rails.draw(c,t,index,railUI,false)}else{
  if(urban){
   rect(32,419,296,6,'#183145');rect(32,420.5,296,3,'#61f9f0')
   for(const x of [32,328])poly([[x-5,422],[x,415],[x+5,422],[x,429]],'#61f9f0')
@@ -969,15 +1018,20 @@ function draw(t,live){
  if(notes)notes.draw(c,id,180,y,size,urban?cityTones[id]:tones[id],focus,urban&&live&&!cityFX)
  c.globalAlpha=1
  }
+ }
  if(!live&&notes&&!power){
   box(17,235,326,111,'#665298','#45336b')
-  banner('‹   '+notes.title+'   ›',180,261,17,'#ffefab')
-  for(let id=1;id<=4;id++)notes.draw(c,id,66+(id-1)*76,294,.77,urban?cityTones[id]:tones[id])
-  banner(hard?'看左侧路线，白点到角转向 · 点此换主题':'音符中心到线时滑动  ·  点此换主题',180,332,12)
+  banner('‹   '+notes.title+'   ›',180,256,15,'#ffefab')
+  for(let id=1;id<=4;id++)notes.draw(c,id,66+(id-1)*76,282,.76,urban?cityTones[id]:tones[id])
+  box(23,307,154,34,multi?'#a53766':'#514080')
+  box(183,307,154,34,!multi?'#a53766':'#514080')
+  banner((multi?'●  ':'')+'三轨分岔',100,329,14)
+  banner((!multi?'●  ':'')+'经典单轨',260,329,14)
  }
  const cycle=beat+.5*(rushes.length===2?distance(first)+distance(second):runDistance)
  cat.pace(intensity,cycle,charge,launch)
  const age=battle&&battle.b.mode==='ready'?999:t-last,p=age/(live&&hit===5?125:430),pose=cat.pose(t),plus=grade==='PERFECT+',perfect=plus||grade==='PERFECT'
+ const hitX=tri?180+95*rails.row(index-1):180
  if((urban||battle&&live)&&p>=0&&p<1){
   c.save()
   c.globalAlpha=Math.min(1,(1-p)*3)
@@ -987,7 +1041,7 @@ function draw(t,live){
    const f=age/210
    c.globalAlpha=.68*(1-f*f)
    for(const side of [-1,1]){
-    const x=180+side*(52+86*(1-(1-f)**2))
+    const x=hitX+side*(52+86*(1-(1-f)**2))
     rect(x-6,421,12,2,'#bcdfdf')
     for(const k of [-1,1]){
      rect(x-1,421+k*5,2,2,'#18f4ff')
@@ -996,7 +1050,7 @@ function draw(t,live){
    }
   }else if(!cityFX&&perfect&&age<150){
    c.globalAlpha=.7*(1-age/150)
-   for(const side of [-1,1])rect(180+side*(52+age*.24)-9,420,18,4,'#c9e6de')
+   for(const side of [-1,1])rect(hitX+side*(52+age*.24)-9,420,18,4,'#c9e6de')
   }
   c.restore()
  }else if(p>=0&&p<1&&perfect){
@@ -1009,7 +1063,7 @@ function draw(t,live){
    const f=age/145
    c.globalAlpha=(1-f)**1.4
    for(const side of [-1,1]){
-    const x=180+side*(61+67*ease(f))
+    const x=hitX+side*(61+67*ease(f))
     spark(x,422,13-5*f,gold);spark(x,422,8-4*f,white)
     if(plus)spark(x+side*9,410-7*f,5,ink)
    }
@@ -1236,7 +1290,7 @@ function draw(t,live){
    if(v>=1){parcels.splice(i,1);continue}
    if(v<0)continue
    const side=item.id===2?-1:item.id===3?1:item.id===0?-1:1
-   const path=u=>[154+(x-154)*smooth(u)+side*64*Math.sin(u*Math.PI),450+(y-450)*u]
+   const path=u=>[item.x+(x-item.x)*smooth(u)+side*64*Math.sin(u*Math.PI),450+(y-450)*u]
    const [px,py]=path(v)
    c.save();c.globalAlpha=.85
    c.beginPath()
@@ -1278,8 +1332,12 @@ function draw(t,live){
   box(117,600,126,34,'#473578')
   banner('结束预览',180,623,14)
  }
- if(!power)banner(pose.rig>.5&&pose.row===0?"冲刺":label[pose.row],180,622,14)
- if(battle&&live)battle.effects(c,t,urban&&!cityFX,pickup.anchor(pose))
+ if(tri){
+  const status=rails.stats()
+  banner('三星连线 ×'+status.rings+'    ·    分岔达成 '+status.won+'/'+status.choices,180,624,13)
+ }else if(!power)banner(!live&&hasHome&&!panel?'‹  返回首页':pose.rig>.5&&pose.row===0?"冲刺":label[pose.row],180,622,14)
+ if(battle&&live)battle.effects(c,t,urban&&!cityFX,pickup.anchor(pose),tri)
+ if(tri)rails.draw(c,t,index,railUI,true)
  if(battle&&live&&battle.b.mode==='ready')battle.overlay(c,box,text,rect)
  if(panel){
   const result=panel==='result',counts=result?run.items:bag
@@ -1301,7 +1359,7 @@ function draw(t,live){
     banner(precision(),180,509,14)
     if(report)banner(report,180,533,13,'#ffec92')
    }
-   banner(auto?'自动演示不计入背包':saved?'已存入本机背包':'无法写入本机，请检查存储空间',180,407,13)
+   banner(multi&&!hunt?'连线 '+rails.stats().rings+' 次 · 分岔 '+rails.stats().won+'/'+rails.stats().choices+' · 额外 +'+rails.stats().extra:auto?'自动演示不计入背包':saved?'已存入本机背包':'无法写入本机，请检查存储空间',180,407,13)
   }else{
    banner('手动完成一首歌，收集物就会入包',180,354,14)
    banner('星光满格后，接下来 16 拍得分翻倍',180,382,14,'#ffea98')
@@ -1312,7 +1370,7 @@ function draw(t,live){
  }
 
 }
-return {challenge,battleTap,battleState:()=>battle&&battle.b,defeated:()=>battle&&!battle.b.shield,treasure,huntOver:t=>!!hunt&&t>=32*beatMs,learnRun,precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
+return {homeAction,inLobby:()=>!!(lobby&&!panel),showHome:()=>{lobby=hasHome},settings:()=>{lobby=false},setMulti,multi:()=>multi,challenge,battleTap,battleState:()=>battle&&battle.b,defeated:()=>battle&&!battle.b.shield,treasure,huntOver:t=>!!hunt&&t>=32*beatMs,learnRun,precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,rail:multi?rails.stats():null,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
 }
 if(typeof module!=='undefined')module.exports=scene
 
@@ -1323,11 +1381,11 @@ function collectionEffects(c){
   sugar:['#ff6795','#ffbe36','#3aedda','#ce93ff','#fffde3'],
   juice:['#ffae19','#467aff','#ae48ed','#ff5576']
  }
- function add(t,id,grade,kind,offset){
+ function add(t,id,grade,kind,offset,lane=0){
   const count={GOOD:2,GREAT:3,PERFECT:4,'PERFECT+':6}[grade]
   if(!count||id<1||id>4)return
   if(active.length>=3)active.shift()
-  active.push({t,id,count,juice:kind==='juice',offset})
+  active.push({t,id,count,juice:kind==='juice',offset,lane})
  }
  function point(v,side,r,X,Y,start,base){
   // A wide arc around the ears, with a quick launch and a narrow landing.
@@ -1337,7 +1395,7 @@ function collectionEffects(c){
  function paint(batch,age,X,Y){
   const {count,id,juice,offset}=batch,plus=count===6
   const tint=juice?styles.juice[id-1]:styles.sugar[id%4]
-  const start=180,base=460
+  const start=180+95*batch.lane,base=460
   c.save()
   if(age<178){
    const s=age/178
