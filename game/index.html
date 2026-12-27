@@ -6,9 +6,10 @@
 <nav><button onclick="previewHit(false)">PERFECT</button><button onclick="previewHit(true)">PERFECT+</button><button onclick="this.textContent=sound.toggle()?'打击音 · 开':'打击音 · 关'">打击音 · 开</button></nav>
 <p id=tip>手动完成歌曲即可入包。星光满格后，16 拍内得分翻倍。</p>
 <small>happy tune · syncopika · CC BY 3.0 · <a href="说明.txt">署名与说明</a></small></main>
-<script src=themes.js?v=8></script><script src=sound.js?v=8></script><script src=cat.js?v=8></script><script src=scene.js?v=8></script><script>
+<script src=themes.js?v=9></script><script src=sound.js?v=9></script><script src=cat.js?v=9></script><script src=scene.js?v=9></script><script>
 const cv=document.querySelector('canvas'),img=new Image(),music=new Audio('happy.mp3')
 const bg=new Image();bg.src='sky.png'
+const night=new Image();night.src='night.jpg'
 const sound=createSound()
 document.addEventListener('pointerdown',sound.unlock)
 document.addEventListener('keydown',sound.unlock)
@@ -23,13 +24,13 @@ function start(auto){if(!s)return;music.currentTime=0;s.reset(auto);live=true;mu
 function stopDemo(){music.pause();live=false;s.reset(false)}
 music.onended=()=>{if(live){live=false;s.finish()}}
 function frame(){const t=time();if(live)s.update(t);s.draw(t,live);requestAnimationFrame(frame)}
-img.onload=async()=>{const map=await(await fetch('normal.json')).json();notes=createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img),bg,sound,notes,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)});frame()};img.src='cat.png?v=8'
+img.onload=async()=>{const map=await(await fetch('normal.json')).json();notes=createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img),bg,sound,notes,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},night);frame()};img.src='cat.png?v=9'
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(b.dataset.d==='MISS'&&live)stopDemo();s?.input(b.dataset.d,time(),live)})
 onkeydown=e=>{if(!e.repeat&&e.key.startsWith('Arrow')){e.preventDefault();s?.input(e.key.slice(5).toUpperCase(),time(),live)}}
 cv.onpointerdown=e=>{
  const x=e.offsetX*360/cv.clientWidth,y=e.offsetY*640/cv.clientHeight
  if(!live&&s?.menu(x,y,time()))return
- if(!live&&y>=235&&y<=346&&x>=17&&x<=343){notes?.next();return}
+ if(!live&&s.canStart(time())&&y>=235&&y<=346&&x>=17&&x<=343){notes?.next();return}
  if(!live&&s?.canStart(time())&&e.offsetY*640/cv.clientHeight<122&&e.offsetY*640/cv.clientHeight>80){start(e.offsetX<cv.clientWidth/2);return}cv.setPointerCapture(e.pointerId);s?.down(e.offsetX*360/cv.clientWidth,e.offsetY*640/cv.clientHeight)}
 cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId))s?.move(e.offsetX*360/cv.clientWidth,e.offsetY*640/cv.clientHeight,time(),live)}
 </script></html>

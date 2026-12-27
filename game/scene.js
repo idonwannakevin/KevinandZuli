@@ -1,4 +1,4 @@
-function scene(canvas,img,chart,cat,bg,sound,notes,storage){
+function scene(canvas,img,chart,cat,bg,sound,notes,storage,night){
 const c=canvas.getContext('2d'),names=['RUN','UP','DOWN','LEFT','RIGHT','MISS'],label=['奔跑','跳跃','滑铲','左闪','右闪','失误'],colors=['#fff','#ffcf55','#55e5fc','#bf9aff','#ff95b4','#fff']
 let hit=0,last=-999,index=0,auto=true,grade='',touch=null
 const pickup=collectionEffects(c)
@@ -27,6 +27,7 @@ function award(direction,g,stamp){
  if(run.energy>=100){
   run.energy=0;run.bursts++
   run.end=stamp+duration
+  if(sound&&!finished)sound.play("RESONANCE")
  }
 }
 function finish(){
@@ -44,9 +45,13 @@ function menu(x,y,t){
   if(y>=416&&y<=487){panel='';touch=null}
   return true
  }
+ if(previewEnd>t){
+  if(y>595&&x>110&&x<250){previewEnd=-1;return true}
+  return false
+ }
  if(y>=352&&y<=401&&x>=24&&x<=336){
   if(x<180){bag=readBag();panel='bag'}
-  else previewEnd=t<previewEnd?-1:t+duration
+  else {previewEnd=t+duration;if(sound)sound.play("RESONANCE")}
   touch=null
   return true
  }
@@ -86,15 +91,67 @@ function draw(t,live){
  c.imageSmoothingEnabled=true
  if(bg&&bg.width)c.drawImage(bg,0,0,360,640)
  else rect(0,0,360,640,'#9de2ff')
- const beat=t*110/60000, pulse=1-beat%1
+ const beat=t/beatMs, pulse=1-beat%1
  function poly(points,color){c.fillStyle=color;c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fill()}
  function spark(x,y,r,color){
   poly([[x,y-r],[x+r*.27,y-r*.26],[x+r*.82,y],[x+r*.27,y+r*.26],[x,y+r],[x-r*.27,y+r*.26],[x-r*.82,y],[x-r*.27,y-r*.26]],color)
+ }
+ const end=live?run.end:previewEnd, remaining=Math.min(duration,Math.max(0,end-t))
+ const power=remaining>0&&!panel, ratio=power?remaining/duration:live?run.energy/100:0
+ const rainbow=['#ff849a','#ffbd58','#fff186','#66fcd6','#74bcff','#cda7ff']
+ const elapsed=duration-remaining
+ const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
+ const mix=power?smooth(elapsed/480)*smooth(Math.min(remaining,live&&chart.durationMs?chart.durationMs-t:Infinity)/710):0
+ if(mix>0){
+  c.save()
+  c.globalAlpha=mix
+  if(night&&night.width)c.drawImage(night,0,0,360,640)
+  else rect(0,0,360,640,'#21135eab')
+  // Stagger the streaks along both edges. The road is drawn over them.
+  for(let i=0;i<10;i++){
+   const f=(elapsed/beatMs*.31+i*.317)%1
+   const x=(i%2?354:112)+45*Math.sin(i*17)-115*f
+   const y=15+(i*61)%215+116*f
+   c.globalAlpha=mix*Math.sin(Math.PI*f)**2
+   poly([[x-2,y-2],[x+61,y-46],[x+2,y+2]],rainbow[(i+2)%6])
+   poly([[x-1,y-1],[x+38,y-29],[x+1,y+1]],'#fffef4')
+   spark(x,y,5+3*pulse,'#fffada')
+  }
+  c.restore()
  }
  function rail(w,col){poly([[170,176],[190,176],[180+w,640],[180-w,640]],col)}
  const fade=c.createLinearGradient(0,176,0,640)
  fade.addColorStop(0,'#ffedcc');fade.addColorStop(.2,'#e9ccef');fade.addColorStop(.6,'#ab9dEA');fade.addColorStop(1,'#7875cd')
  rail(254,'#6f63b1');rail(248,'#ffd386');rail(242,'#ffffea');rail(235,'#8b7eda');rail(228,fade)
+ if(mix>0){
+  c.save()
+  c.globalAlpha=mix
+  rail(254,'#9452da');rail(249,'#e1fcff');rail(242,'#483581')
+  const road=c.createLinearGradient(0,176,0,640)
+  road.addColorStop(0,'#86d8ff');road.addColorStop(.28,'#6651b2');road.addColorStop(1,'#37276d')
+  rail(228,road)
+  for(const side of [-1,1]){
+   for(let i=0;i<6;i++){
+    const a=180+side*(4+i),b=180+side*(111+20*i)
+    c.globalAlpha=mix*(.71+.2*pulse)
+    poly([[a,176],[a+side*1.1,176],[b+side*21,640],[b,640]],rainbow[side===1?i:5-i])
+   }
+   for(let i=0;i<5;i++){
+    const q=((elapsed/beatMs+i*1.6)%8/8)**2
+    const x=180+side*(6+160*q),y=176+464*q
+    c.globalAlpha=mix*Math.sin(Math.PI*q)
+    spark(x,y,5+9*q,'#fffdec')
+   }
+  }
+  // An activation wave and a gentler pulse every four beats.
+  const wave=(elapsed/beatMs)%4
+  if(wave<1){
+   c.globalAlpha=mix*(1-wave)
+   const z=wave**1.5
+   rect(170-222*z,176+464*z,20+444*z,2+5*z,'#fffae4')
+  }
+  c.restore()
+ }
  for(let i=0;i<10;i++){
   let u=((beat+i)%10/10)**2,y=176+464*u,w=10+218*u
   rect(180-w,y,w*2,1+2*u,'#ffffff65')
@@ -108,10 +165,7 @@ function draw(t,live){
  function banner(str,x,y,size,color='#fff'){
   c.font='900 '+size+'px sans-serif';c.textAlign='center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#463877';c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
  }
- banner('晴空小步',180,49,23,'#fff5c9')
- const end=live?run.end:previewEnd, remaining=Math.min(duration,Math.max(0,end-t))
- const power=remaining>0&&!panel, ratio=power?remaining/duration:live?run.energy/100:0
- const rainbow=['#ff849a','#ffbd58','#fff186','#66fcd6','#74bcff','#cda7ff']
+ banner(power?'✦ 星光共鸣 ✦':'晴空小步',180,47,22,'#fff5c9')
  function box(x,y,w,h,fill,border='#fff3cf'){
   rect(x+4,y,w-8,h,border);rect(x,y+4,w,h-8,border)
   rect(x+5,y+2,w-10,h-4,fill);rect(x+2,y+5,w-4,h-10,fill)
@@ -130,7 +184,7 @@ function draw(t,live){
   banner(power?'共鸣 ×2 · '+Math.ceil(remaining/beatMs)+'拍':'星光 '+run.energy+'%',267,100,13,'#fff1a2')
   if(live){rect(44,113,272,3,'#443171');rect(44,113,272*index/chart.notes.length,3,'#fff5c2')}
  }
- if(!live&&!panel){
+ if(!live&&!panel&&!power){
   box(27,355,146,38,'#564080')
   box(187,355,146,38,'#834986')
   banner('我的背包',100,380,15)
@@ -146,7 +200,7 @@ function draw(t,live){
  const y=422+238*(u-1),w=26+u*54,id=names.indexOf(n.direction)
  if(notes)notes.draw(c,id,180,y,.48+.52*u,colors[id])
  }
- if(!live&&notes){
+ if(!live&&notes&&!power){
   rect(17,235,326,111,'#45336bf0')
   rect(20,238,320,105,'#665298')
   banner('‹   '+notes.title+'   ›',180,261,17,'#ffefab')
@@ -253,6 +307,10 @@ function draw(t,live){
   if(plus)for(let i=0;i<4;i++)spark(x+Math.cos(i*1.57+.4)*(30-20*f),y+Math.sin(i*1.57+.4)*(26-17*f),4,'#fff')
   c.restore()
  }
+ if(power&&!live){
+  box(117,600,126,34,'#473578')
+  banner('结束预览',180,623,14)
+ }
  if(!power)banner(label[pose.row],180,622,14)
  if(panel){
   const result=panel==='result',counts=result?run.items:bag
@@ -280,7 +338,7 @@ function draw(t,live){
  }
 
 }
-return {finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,items:run.items.slice()}),idle:t=>!panel&&t-last>430,input,trigger,down,move,draw,reset,update}
+return {finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,draw,reset,update}
 }
 if(typeof module!=='undefined')module.exports=scene
 

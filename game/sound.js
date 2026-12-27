@@ -1,5 +1,19 @@
+function flourish(rate){
+ const data=new Float32Array(Math.ceil(.68*rate))
+ const tones=[523.25,783.99,1046.5,1567.98]
+ for(let j=0;j<tones.length;j++){
+  const start=Math.round((.045+j*.072)*rate)
+  for(let i=start;i<data.length;i++){
+   const t=(i-start)/rate,w=2*Math.PI*tones[j]*t
+   const env=Math.min(t*230,1,(data.length-i)/(.055*rate))*Math.exp(-t*9)
+   data[i]+=env*(.122*Math.sin(w)+.031*Math.sin(2.004*w)+.012*Math.sin(3*w))
+  }
+ }
+ return data
+}
 // Pre-render once. No decoding or file access on the hit path.
 function samples(rate,tier){
+ if(tier===4)return flourish(rate)
  const plus=tier===3,perfect=tier>=2
  const buffer=new Float32Array(Math.ceil(rate*(plus?.235:perfect?.172:.085)))
  const tau=2*Math.PI
@@ -20,20 +34,20 @@ function createSound(wxApi){
  let ac,clips=[],fallback=[],enabled=true
  try{
   ac=wxApi?wxApi.createWebAudioContext():new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})
-  for(let i=0;i<4;i++){
+  for(let i=0;i<5;i++){
    const rate=ac.sampleRate||44100,data=samples(rate,i),clip=ac.createBuffer(1,data.length,rate)
    clip.getChannelData(0).set(data);clips.push(clip)
   }
  }catch(e){
   ac=null
-  for(let i=0;i<4;i++){
+  for(let i=0;i<5;i++){
    const a=wxApi?wxApi.createInnerAudioContext():new Audio()
    a.src='hit'+i+'.wav';fallback.push(a)
   }
  }
  function unlock(){if(ac&&ac.state==='suspended'&&ac.resume)ac.resume()}
  function play(g){
-  const i=['GOOD','GREAT','PERFECT','PERFECT+'].indexOf(g)
+  const i=['GOOD','GREAT','PERFECT','PERFECT+','RESONANCE'].indexOf(g)
   if(i<0||!enabled)return
   try{
    if(ac){
