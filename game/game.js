@@ -12,7 +12,19 @@ const night=wx.createImage();night.src='night.jpg'
 const sound=require('./sound.js').createSound(wx,audio)
 let enabled=true
 const notes=require('./themes.js')(()=>wx.createImage(),songs[0])
+let fullReady=false,loadingFull=false
 function select(i){
+ if(i===4&&!fullReady&&typeof wx.loadSubpackage==='function'){
+  if(loadingFull)return
+  loadingFull=true
+  if(wx.showLoading)wx.showLoading({title:'加载 Insomnia',mask:true})
+  const done=()=>{loadingFull=false;if(wx.hideLoading)wx.hideLoading()}
+  wx.loadSubpackage({name:'full',
+   success(){done();fullReady=true;select(4)},
+   fail(){done();if(wx.showToast)wx.showToast({title:'整曲加载失败，点切歌重试',icon:'none'})}
+  })
+  return
+ }
  slot=i
  const chart=songs[slot]
  audio.src=chart.audio
@@ -21,7 +33,8 @@ sync=require('./timing.js').timing(canvas,()=>audio.currentTime*1000,()=>Date.no
 }
 let live=false,ready=false
 const practiceStart=Date.now()
-select(2)
+select(3)
+if(recording)select(4)
 function ageOf(e){
  const stamp=e&&e.timeStamp
  return stamp>1e12?Date.now()-stamp:0
@@ -29,7 +42,7 @@ function ageOf(e){
 function time(e){return live?sync.time(ageOf(e)):Date.now()-practiceStart}
 let activeId=null
 function point(e,p=e.touches[0]){return [360*p.clientX/info.windowWidth,640*p.clientY/info.windowHeight]}
-wx.onTouchStart(e=>{if(!ready||e.touches.length!==1)return
+wx.onTouchStart(e=>{if(!ready||loadingFull||e.touches.length!==1)return
  activeId=e.touches[0].identifier
  sound.unlock()
  let [x,y]=point(e)
@@ -69,7 +82,7 @@ wx.onTouchMove(e=>{
  const p=Array.from(e.touches).find(p=>p.identifier===activeId)
  if(!p)return
  if(sync.active())return sync.move(...point(e,p),ageOf(e))
- if(ready)s.move(...point(e,p),time(e),live)
+ if(ready&&!loadingFull)s.move(...point(e,p),time(e),live)
 })
 function finish(){sync.cancel();live=false;s.reset(false)}
 audio.onEnded(()=>{if(live){live=false;s.finish()}});audio.onError(finish);wx.onHide(()=>{audio.stop();finish()})

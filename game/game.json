@@ -1,1 +1,9 @@
-{"deviceOrientation":"portrait"}
+{
+  "deviceOrientation": "portrait",
+  "subpackages": [
+    {
+      "name": "full",
+      "root": "full/"
+    }
+  ]
+}

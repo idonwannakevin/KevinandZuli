@@ -1,30 +1,28 @@
 <!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Insomnia · 云团</title>
 <style>*{box-sizing:border-box}body{background:linear-gradient(#def3ff,#fff1e3 65%,#eee6ff);min-height:100vh;color:#3e335f;margin:0;text-align:center;font:14px system-ui}main{margin:10px auto;width:min(96vw,410px)}canvas{height:min(66dvh,162vw);border-radius:20px;touch-action:none;box-shadow:0 8px 28px #44337722;outline:4px solid white}nav{display:flex;gap:5px;margin:9px 0}button,a{flex:1;border:none;background:white;color:inherit;font:bold 14px system-ui;padding:10px 0;border-radius:10px;cursor:pointer}button:hover,button:active{background:#d6c6ff}nav+nav button:first-child{background:#534295;color:white}a{color:#574090}p{margin:7px;font-size:12px}body{background:#08091b;color:#bccfd9}canvas{outline:1px solid #31677e;box-shadow:none}button,a,nav+nav button:first-child{background:#171739;color:#b6fbf7}button:hover,button:active{background:#304d60}small a{padding:3px 6px}</style>
 <main><canvas width=720 height=1280></canvas>
-<nav><button style="background:#79f4e3;color:#121330" onclick="playTrack(5)">原曲挑战</button><button onclick="playTrack(6)">30 秒试听</button><button onclick="selectBoss()">原曲 Boss</button></nav>
-<div id=service hidden><small id=streamStatus>正在连接 SoundCloud…</small><iframe style="border:0;width:100%;height:88px;margin-top:4px" id=player title="Craig David · Insomnia" allow="autoplay; encrypted-media"></iframe></div>
-<p id=tip>点原曲挑战开始，等待音乐起拍。</p>
+<nav><button style="background:#79f4e3;color:#121330" onclick="playTrack(5)">整曲挑战</button><button onclick="playTrack(6)">30 秒试听</button><button onclick="selectBoss()">整曲 Boss</button></nav>
+<p id=tip>Craig David · Insomnia　3:27　按住滑动，箭头中心到线时转向</p>
 <nav><button style="color:#ffb4db" onclick="fight()">Boss 战</button><button onclick="start(false,false,true)">寻宝</button><button style="background:#79f4e3;color:#121330" onclick="shortRun(false)">连滑试打</button><button onclick="shortRun(true)">连滑示范</button></nav>
 <nav><button data-d=LEFT>← 左闪</button><button data-d=UP>↑ 跳跃</button><button data-d=DOWN>↓ 滑铲</button><button data-d=RIGHT>→ 右闪</button><button data-d=MISS>失误</button></nav>
-<nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip?v=44">下载源码</a></nav>
+<nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip?v=45">下载源码</a></nav>
 <nav><button onclick="previewHit(false)">PERFECT</button><button onclick="previewHit(true)">PERFECT+</button><button onclick="this.textContent=sound.toggle()?'音效 · 开':'音效 · 关'">音效 · 开</button></nav>
 <nav><button onclick="practiceSong()">鼓点练习</button><button onclick="recording.click()">导入原曲</button><button id=saveMap onclick="saveSong()">导出谱面</button></nav>
 <input hidden id=recording type=file accept="audio/*,.mp3,.m4a,.wav">
 <small><a href="https://music.apple.com/gb/album/insomnia/1209606459?i=1209606737" target="_blank" rel="noopener">Craig David · Insomnia ↗ Apple Music 试听</a> · 鼓点练习为自制伴奏</small>
 
 <small>happy tune · syncopika · CC BY 3.0 · <a href="说明.txt">署名与说明</a></small></main>
-<script src=stream.js?v=44></script><script src=insomnia.js?v=44></script><script src=timing.js?v=44></script><script src=themes.js?v=44></script><script src=sound.js?v=44></script><script src=cat.js?v=44></script><script src=boss.js?v=44></script><script src=scene.js?v=44></script><script>
+<script src=insomnia.js?v=45></script><script src=timing.js?v=45></script><script src=themes.js?v=45></script><script src=sound.js?v=45></script><script src=cat.js?v=45></script><script src=boss.js?v=45></script><script src=scene.js?v=45></script><script>
 const cv=document.querySelector('canvas'),img=new Image(),nativeAudio=new Audio()
 let music=nativeAudio
-const stream=officialPlayer(document.getElementById('player'),document.getElementById('streamStatus'),()=>nativeAudio.onended(),msg=>{if(slot===5){stopDemo();tip.textContent=msg}})
 function playTrack(i){
  if(!s)return
- stopDemo();select(i);start(false)
+ stopDemo();if(slot!==i)select(i);start(false)
  tip.textContent=i===6?'Apple Music · 30 秒原曲试听 · 首个箭头在第 2 秒':'音乐开始后，箭头中心到线时转向'
 }
-function selectBoss(){if(s){stopDemo();select(5);fight()}}
-const nightSkin=new Image();nightSkin.src="cat-night.png?v=44"
-const city=new Image();city.src="city.jpg?v=44"
+function selectBoss(){if(s){stopDemo();if(slot!==5)select(5);fight()}}
+const nightSkin=new Image();nightSkin.src="cat-night.png?v=45"
+const city=new Image();city.src="city.jpg?v=45"
 const bg=new Image();bg.src='day.jpg'
 const night=new Image();night.src='night.jpg'
 const sound=createSound(null,music)
@@ -61,7 +59,7 @@ nativeAudio.onended=()=>{
  }else{live=false;s.finish();tip.textContent="本局结束 · 返回练习可重新挑战"}
 }
 function frame(){if(sync.active()){sync.draw();requestAnimationFrame(frame);return}const t=time();if(live){s.update(t);if(s.defeated()){live=false;music.pause();s.finish();tip.textContent="护盾耗尽，返回练习再战"}else if(s.huntOver(t)){live=false;music.pause();s.finish();tip.textContent="寻宝结束 · 返回练习可重新抽取路线"}}s.draw(t,live);requestAnimationFrame(frame)}
-let maps,slot=0,localAudio,loadingSong=false
+let fullSource,maps,slot=0,localAudio,loadingSong=false
 const recording=document.getElementById('recording')
 function practiceSong(){
  if(!s)return
@@ -87,27 +85,37 @@ recording.onchange=async()=>{
  finally{loadingSong=false}
 }
 async function saveSong(){
- const chart=maps[4]||await fetch('insomnia.json?v=44').then(r=>r.json())
+ const chart=maps[4]||await fetch('insomnia.json?v=45').then(r=>r.json())
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob(['module.exports='+JSON.stringify(chart)],{type:'text/javascript'}))
  a.download='recording.js';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
- tip.textContent=maps[4]?'已导出本地录音对应的整谱':'已导出 125.4 BPM 三段冲刺谱面，导入原曲后可导出校准版'
+ tip.textContent=maps[4]?'已导出本地录音对应的整谱':'已导出整曲鼓点校准版谱面'
 }
 function select(i,short=false){
  excerpt=short
  slot=i
  const map=short?{...maps[2],audio:'trace.mp3',notes:maps[2].notes.filter(n=>n.time>=52500&&n.time<56250)}:maps[i]
  music.pause()
- music=i===5?stream:nativeAudio
- document.getElementById('service').hidden=i!==5
- if(i===5)stream.load()
- else music.src=i===6?'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/23/05/d1/2305d1e7-e3d8-4215-5c5f-6367a26b4b54/mzaf_15904095777847061883.plus.aac.p.m4a':i===4?localAudio:map.audio+'?v=44'
+ const src=i===5&&fullSource?fullSource:i===6?'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/23/05/d1/2305d1e7-e3d8-4215-5c5f-6367a26b4b54/mzaf_15904095777847061883.plus.aac.p.m4a':i===4?localAudio:map.audio+'?v=45'
+ if(music.getAttribute('src')!==src)music.src=src
  sync=timing(cv,()=>music.currentTime*1000,()=>performance.now(),map.bpm,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},()=>{music.currentTime=0;music.play().catch(()=>{sync.cancel();tip.textContent='音乐加载失败，请重试'})},()=>music.pause(),map.origin);notes=notes||createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img,map.bpm,nightSkin),bg,sound,notes,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},night,city);}
 img.onload=async()=>{
- maps=await Promise.all(['neon.json','normal.json','hard.json'].map(file=>fetch(file+'?v=44').then(r=>r.json())))
- maps.push(insomniaChart(),null,insomniaChart(207334,125.4,354,'soundcloud'),{...insomniaChart(30019,125.4,162,'sample'),title:'Insomnia · 试听'})
- select(location.search.includes('insomnia')?5:location.search.includes('sample')?6:2);if(slot===6)tip.textContent='点「30 秒试听」跟着原唱滑动，或点自动演示';frame()
-};img.src='cat.png?v=44'
+ maps=await Promise.all(['neon.json','normal.json','hard.json'].map(file=>fetch(file+'?v=45').then(r=>r.json())))
+ maps.push(insomniaChart(),null,await fetch('insomnia.json?v=45').then(r=>r.json()),{...insomniaChart(30019,125.4,162,'sample'),title:'Insomnia · 试听'})
+ // Make restarts and Boss resumes seekable even on hosts without HTTP range requests.
+ const route=location.search.includes('sample')?6:location.search.includes('neon')?2:5
+ if(route===5){
+  const tip=document.getElementById('tip')
+  tip.textContent='正在加载 Insomnia · 3:27'
+  try{
+   const response=await fetch(maps[5].audio+'?v=45')
+   if(!response.ok)throw Error('audio')
+   fullSource=URL.createObjectURL(await response.blob())
+  }catch(e){fullSource=null}
+  tip.textContent='Craig David · Insomnia　3:27　按住滑动，箭头中心到线时转向'
+ }
+ select(route);if(slot===6)tip.textContent='点「30 秒试听」跟着原唱滑动，或点自动演示';frame()
+};img.src='cat.png?v=45'
 document.querySelectorAll('[data-d]').forEach(b=>b.onpointerdown=e=>{if(sync?.active())return;if(b.dataset.d==='MISS'&&live)return;s?.input(b.dataset.d,time(e),live)})
 onkeydown=e=>{if(!sync?.active()&&!e.repeat&&e.key.startsWith('Arrow')){e.preventDefault();s?.input(e.key.slice(5).toUpperCase(),time(e),live)}}
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{
@@ -127,7 +135,7 @@ cv.onpointerdown=e=>{
  if(!live&&s.canStart(time())&&x>=108&&x<=233&&y>=437&&y<=482){fight();return}
  if(!live&&s.canStart(time())&&y>=437&&y<=482&&x>=234&&x<=352){start(false,false,true);return}
  if(!live&&s.canStart(time())&&y>=175&&y<=225&&x>=16&&x<=344){
-  if(x<=218)select(slot===1?2:slot===3&&maps[4]?4:slot>=3?1:3)
+  if(x<=218)select(slot===1?2:slot===3?5:slot===5&&maps[4]?4:slot>=3?1:3)
   else if(x>=224&&slot!==1&&slot<3)select(slot===2?0:2)
   return
  }

@@ -387,7 +387,8 @@ function draw(t,live){
  function distance(start){return ramp(beat-start+4,4)-ramp(beat-start-30.5,1.5)}
  const roadBeat=live?beat+1.15*(runDistance):beat
  const outro=live?smooth((chart.durationMs-t)/1000):0
- const accent=live?outro*(chart.audio==='neon.mp3'&&(Math.floor(beat)===31||Math.floor(beat)===95)?0:kick):0
+ const onDrums=!chart.kickRanges||chart.kickRanges.some(([start,end])=>beat>=start&&beat<end)
+ const accent=live&&onDrums?outro*(chart.audio==='neon.mp3'&&(Math.floor(beat)===31||Math.floor(beat)===95)?0:kick):0
  // One smooth impulse per kick. No camera movement in breaks without a kick.
  const envelope=phase<.10?smooth(phase/.10):1-smooth((phase-.10)/.68)
  // The drop follows the song clock even if the player hits early, late or misses.

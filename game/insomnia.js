@@ -4,9 +4,9 @@ function insomniaChart(durationMs=30019,bpm=125.4,origin=256,audio='pulse.mp3'){
  const full=!practice&&durationMs>=203000&&durationMs<212000
  const trial=audio==='sample'
  // Eight-beat phrases. Vocal breaks at 32/160, bridge at 320, hooks at 128/256/352.
- const custom='GABC ABAB BCBE BCAC DFEC ABAB BCEC ECAC DFDE BCBE AABC DFED FDEC'.replace(/ /g,'')
+ const custom='GABC ABAB BCEC BCAC DFEC ABAB BCEC ECAC DFDE BCBE AABB DFED FEBH'.replace(/ /g,'')
  const patterns={
-  G:[4,5,6,7],
+  G:[4,5,6,7], H:[0,1,2,3],
   A:[0,2,4,6], B:[0,1,2,3,4,5,6,7],
   C:[0,1,2,3,4,4.5,5,5.5],
   D:[0,.5,1,1.5,2,2.5,3,3.5,5,6],
