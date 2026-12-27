@@ -1,0 +1,21 @@
+<!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>云团 · 动作试演</title>
+<style>*{box-sizing:border-box}body{background:#f6f3ff;color:#3e335f;margin:0;text-align:center;font:14px system-ui}main{margin:10px auto;width:min(96vw,410px)}canvas{height:min(66dvh,162vw);border-radius:20px;touch-action:none;box-shadow:0 8px 28px #44337722}nav{display:flex;gap:5px;margin:9px 0}button,a{flex:1;border:none;background:white;color:inherit;font:bold 14px system-ui;padding:10px 0;border-radius:10px;cursor:pointer}button:hover,button:active{background:#d6c6ff}nav+nav button:first-child{background:#534295;color:white}a{color:#574090}p{margin:7px;font-size:12px}</style>
+<main><canvas width=720 height=1280></canvas>
+<nav><button data-d=LEFT>← 左闪</button><button data-d=UP>↑ 跳跃</button><button data-d=DOWN>↓ 滑铲</button><button data-d=RIGHT>→ 右闪</button><button data-d=MISS>失误</button></nav>
+<nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip">下载源码</a></nav>
+<p id=tip>滑动或按方向键试动作。手动试拍时，箭头底边压线就滑。</p>
+<small>happy tune · syncopika · CC BY 3.0 · <a href="说明.txt">署名与说明</a></small></main>
+<script src=cat.js></script><script src=scene.js></script><script>
+const cv=document.querySelector('canvas'),img=new Image(),music=new Audio('happy.mp3')
+let s,live=false
+function time(){return live?music.currentTime*1000:performance.now()}
+function start(auto){if(!s)return;music.currentTime=0;s.reset(auto);live=true;music.play().catch(()=>{stopDemo();tip.textContent='音频加载失败，请重新点击'})}
+function stopDemo(){music.pause();live=false;s.reset(false)}
+music.onended=stopDemo
+function frame(){const t=time();if(live)s.update(t);s.draw(t,live);requestAnimationFrame(frame)}
+img.onload=async()=>{s=scene(cv,img,await(await fetch('normal.json')).json(),createCat(img));frame()};img.src='cat.png'
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(b.dataset.d==='MISS'&&live)stopDemo();s?.input(b.dataset.d,time(),live)})
+onkeydown=e=>{if(!e.repeat&&e.key.startsWith('Arrow')){e.preventDefault();s?.input(e.key.slice(5).toUpperCase(),time(),live)}}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);s?.down(e.offsetX*360/cv.clientWidth,e.offsetY*640/cv.clientHeight)}
+cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId))s?.move(e.offsetX*360/cv.clientWidth,e.offsetY*640/cv.clientHeight,time(),live)}
+</script></html>
