@@ -455,8 +455,15 @@ function draw(t,live){
  if(live)for(let i=chart.notes.length-1;i>=index;i--){
  const n=chart.notes[i],u=1-(n.time-t)/(chart.previewMs||2000);if(u<0)continue
  const size=.77+.23*Math.min(1,u),y=422+238*(u-1),id=names.indexOf(n.direction)
- c.globalAlpha=(.78+.22*smooth(u))*smooth(u/.10)
- if(notes)notes.draw(c,id,180,y,size,tones[id])
+ // Promote the first unresolved note only. Blend from the previous rank
+ // after hits and misses, completing early when a late swipe leaves little time.
+ const rank=i-index
+ const handoff=index===0?1:Math.max(smooth((t-last)/76),smooth(1-(chart.notes[index].time-t)/155))
+ const focus=rank===0?handoff:0
+ const tier=r=>r===0?1:r===1 ? .79 : r===2 ? .62 : .49
+ const opacity=tier(rank+1)+(tier(rank)-tier(rank+1))*handoff
+ c.globalAlpha=opacity*smooth(u/.12)
+ if(notes)notes.draw(c,id,180,y,size,tones[id],focus)
  c.globalAlpha=1
  }
  if(!live&&notes&&!power){
