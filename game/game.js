@@ -3,6 +3,7 @@ const canvas=wx.createCanvas(),img=wx.createImage(),audio=wx.createInnerAudioCon
 const info=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync()
 canvas.width=720;canvas.height=1280
 let s,sync,slot=0
+const nightSkin=wx.createImage();nightSkin.src="cat-night.png"
 const city=wx.createImage();city.src="city.jpg"
 const bg=wx.createImage();bg.src='day.jpg'
 const night=wx.createImage();night.src='night.jpg'
@@ -13,7 +14,7 @@ function select(i){
  slot=i
  const chart=songs[slot]
  audio.src=chart.audio
- s=scene(canvas,img,chart,make(img,chart.bpm),bg,sound,notes,{get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)},night,city)
+ s=scene(canvas,img,chart,make(img,chart.bpm,nightSkin),bg,sound,notes,{get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)},night,city)
 sync=require('./timing.js').timing(canvas,()=>audio.currentTime*1000,()=>Date.now(),chart.bpm,{get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)},()=>{audio.seek(0);audio.play()},()=>audio.stop())
 }
 let live=false,ready=false

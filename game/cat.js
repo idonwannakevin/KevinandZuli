@@ -1,4 +1,5 @@
-function createCat(image,bpm=110){
+function createCat(base,bpm=110,nightSkin=null){
+ let image=base
  const stride=60000/bpm
  let action='RUN',start=0
  const clips={RUN:[0,stride],UP:[1,425],DOWN:[2,360],LEFT:[3,325],RIGHT:[4,325],MISS:[5,300]}
@@ -78,8 +79,16 @@ function createCat(image,bpm=110){
   // Two scarf ribbons stream behind the shoulder.
   for(let i=0;i<2;i++){
    const r=[[11,-7],[26,-4+i*6],[36,1+i*6+gust*3],[49-i*5,3+i*8+5*Math.sin(phase-1.6)]]
-   const tone=i?'#008da8':'#12dbc9'
+   const tone=image===nightSkin?(i?'#427f90':'#5099a2'):(i?'#008da8':'#12dbc9')
    line(r,9,ink);line(r,5,tone)
+   if(image===nightSkin){
+    line(r.map(([x,y])=>[x,y-2]),1.2,'#99dad2')
+    const [a,b]=r[2], [ex,ey]=r[3]
+    for(const f of [.18,.52]){
+     const x=a+(ex-a)*f,y=b+(ey-b)*f
+     patch([[x-1,y-2],[x+1,y-2],[x,y+2],[x-2,y+2]],'#a4d6ce')
+    }
+   }
    const [tx,ty]=r[3]
    patch([[tx-2,ty-5],[tx+12,ty+3],[tx,ty+5]],ink)
    patch([[tx-2,ty-3],[tx+7,ty+2],[tx,ty+2]],tone)
@@ -95,16 +104,18 @@ function createCat(image,bpm=110){
    c.restore()
   }
   c.beginPath()
-  for(const [x,y] of [[26,42],[41,24],[51,15],[63,7],[73,15],[84,24],[100,42],[100,55],[26,55]])c.lineTo(x-62,y-55)
+  for(const [x,y] of [[26,42],[41,24],[51,15],[63,7],[73,15],[84,24],[96,42],[image===nightSkin?79:100,55],[26,55]])c.lineTo(x-62,y-55)
   c.closePath();c.clip();c.drawImage(image,0,0,100,55,-62,-55,100,55)
   c.restore()
-  // Keep the original scarf collar, star and backpack pixel art.
+  // Use the same collar and pack as the active running sheet.
   c.save();c.translate(-62,-62);c.beginPath()
   for(const [x,y] of [[40,59],[46,54],[78,54],[82,61],[81,76],[76,84],[48,84],[43,78],[43,64]])c.lineTo(x,y)
   c.closePath();c.clip();c.drawImage(image,40,54,43,31,40,54,43,31)
   c.restore();c.restore();c.restore()
  }
  function draw(c,x,y,ms,scale=1,power=false,quiet=false,cyber=false){
+  // Map selection controls the outfit independently of optional city effects.
+  image=quiet&&nightSkin&&nightSkin.width===1024&&nightSkin.height===768?nightSkin:base
   const p=pose(ms), age=ms-start, u=age/clips[action][1]
   const pi=Math.PI, sin=Math.sin, cos=Math.cos, white='#fffbe6'
   const dot=(x,y,r,col)=>{c.fillStyle=col;c.fillRect(Math.round(x-r),Math.round(y-r),Math.ceil(2*r),Math.ceil(2*r))}
