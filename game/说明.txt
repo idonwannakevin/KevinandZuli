@@ -36,3 +36,5 @@ cat.png 每格 128×128，脚底锚点 (64,106)，8 列 6 行依次为 RUN UP DO
 const cat = require('./cat.js')(image)
 判定成功调用 cat.play(direction, nowMs)，失误调用 cat.play('MISS', nowMs)。每帧 cat.draw(ctx, centerX, footY, nowMs)。使用同一时钟，图像先加载完成。新动作立即覆盖旧动作。
 浏览器入口 index.html 通过 HTTP 访问。微信入口 game.js，chart.js 为 normal.json 前加 module.exports= 的副本，改谱需同步。竖屏画布为测试版，未做异形屏和微信胶囊适配。
+
+云团第 3 版保留原有 6 行动作和锚点。look.png 为自由练习用的表情图集，两行依次为正面与侧面。仅替换 cat.png 也能使用原有动作。运行新版请同时更新脚本和两张图集。

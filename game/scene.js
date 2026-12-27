@@ -87,7 +87,7 @@ function draw(t,live){
  if(pose.row===1||pose.row===2){
  for(let i=0;i<7;i++)spark(180+(i-3)*15,589+Math.cos(t*.024+i)*4,5,'#fff9dc')
  }
- cat.draw(c,180,594,t)
+ cat.draw(c,180,594,t,1,!live&&t-last>750)
  if(grade.startsWith('PERFECT')&&p>=0&&p<.6)spark(180+pose.x,559+pose.y,14*(1-p),'#fffadb')
  banner(label[pose.row],180,622,14)
 }
