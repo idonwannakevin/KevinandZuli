@@ -42,6 +42,9 @@ function finish(){
  }
  panel='result';touch=null;pickup.clear();last=-999;grade='';cat.play('RUN',0)
 }
+const cameraKey='cloudcat.camera.v1'
+let camera=true
+try{camera=storage.get(cameraKey)!=='off'}catch(e){}
 function menu(x,y,t){
  if(panel){
   if(y>=416&&y<=487){panel='';touch=null}
@@ -50,6 +53,12 @@ function menu(x,y,t){
  if(previewEnd>t){
   if(y>595&&x>110&&x<250){previewEnd=-1;return true}
   return false
+ }
+ if(t-last>430&&x>=244&&x<=348&&y>=127&&y<=168){
+  camera=!camera
+  try{storage.set(cameraKey,camera?'on':'off')}catch(e){}
+  touch=null
+  return true
  }
  if(y>=352&&y<=401&&x>=24&&x<=336){
   if(x<180){bag=readBag();panel='bag'}
@@ -95,8 +104,6 @@ function draw(t,live){
  function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
  function text(s,x,y,z,col='#393362'){c.fillStyle=col;c.font='bold '+z+'px sans-serif';c.textAlign='center';c.fillText(s,x,y)}
  c.imageSmoothingEnabled=true
- if(bg&&bg.width)c.drawImage(bg,0,0,360,640)
- else rect(0,0,360,640,'#9de2ff')
  const beat=Math.max(0,t)/beatMs, pulse=1-beat%1
  function poly(points,color){c.fillStyle=color;c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fill()}
  function spark(x,y,r,color){
@@ -108,6 +115,24 @@ function draw(t,live){
  const elapsed=duration-remaining
  const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
  const mix=power?smooth(elapsed/480)*smooth(Math.min(remaining,live&&chart.durationMs?chart.durationMs-t:Infinity)/710):0
+ // Musical phrases are anchored to playback time, independent of score and resonance.
+ const phase=beat%1,bar=beat%4
+ const kick=Math.exp(-phase*6)*(bar<1?1:.76)
+ const phrase=(start,end)=>smooth((beat-start+4)/4)*smooth((end-beat)/1.5)
+ const intensity=live?(chart.audio==='neon.mp3'?
+  Math.max(.85*phrase(32,64),phrase(96,128)):
+  Math.max(.78*phrase(16,48),.94*phrase(80,112))):0
+ const outro=live?smooth((chart.durationMs-t)/1000):0
+ const accent=live?outro*(chart.audio==='neon.mp3'&&(Math.floor(beat)===31||Math.floor(beat)===95)?0:kick):0
+ // One smooth impulse per kick. No camera movement in breaks without a kick.
+ const envelope=phase<.10?smooth(phase/.10):1-smooth((phase-.10)/.68)
+ const zoom=1+(camera&&accent>0?outro*envelope*(bar<1?1:.76)*(.011+.019*intensity):0)
+ c.save()
+ if(zoom!==1){
+  c.translate(180,300);c.scale(zoom,zoom);c.translate(-180,-300)
+ }
+ if(bg&&bg.width)c.drawImage(bg,0,0,360,640)
+ else rect(0,0,360,640,'#9de2ff')
  if(mix>0){
   c.save()
   c.globalAlpha=mix
@@ -125,15 +150,6 @@ function draw(t,live){
   }
   c.restore()
  }
- // Musical phrases are anchored to playback time, independent of score and resonance.
- const phase=beat%1,bar=beat%4
- const kick=Math.exp(-phase*6)*(bar<1?1:.76)
- const phrase=(start,end)=>smooth((beat-start+4)/4)*smooth((end-beat)/1.5)
- const intensity=live?(chart.audio==='neon.mp3'?
-  Math.max(.85*phrase(32,64),phrase(96,128)):
-  Math.max(.78*phrase(16,48),.94*phrase(80,112))):0
- const outro=live?smooth((chart.durationMs-t)/1000):0
- const accent=live?outro*(chart.audio==='neon.mp3'&&(Math.floor(beat)===31||Math.floor(beat)===95)?0:kick):0
  if(intensity>0){
   // Fans of light sweep the sky behind the road, clear of the arrows.
   c.save()
@@ -273,6 +289,8 @@ function draw(t,live){
   }
  }
  for(let i=0;i<18;i++)spark((i*131+beat*4)%360,120+(i*71+beat*7)%510,2+2*Math.sin(i+beat),'#fffef2')
+ // End the world transform before drawing any gameplay or HUD coordinates.
+ c.restore()
  function banner(str,x,y,size,color='#fff'){
   c.font='900 '+size+'px sans-serif';c.textAlign='center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#463877';c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
  }
@@ -307,6 +325,10 @@ function draw(t,live){
  }
  if(!live&&!power&&!panel){banner('云团  ·  动作练习',180,73,12);rect(43,85,84,28,'#51408099');rect(233,85,84,28,'#51408099');banner('自动演示',85,106,14);banner('手动试拍',275,106,14)}
  if(!live&&!panel&&!power){
+  if(t-last>430){
+   box(244,133,104,28,'#514080')
+   banner(camera?'镜头律动 · 开':'镜头律动 · 关',296,152,13)
+  }
   box(129,84,102,31,'#643e87')
   banner('节奏校准',180,105,14)
  }
