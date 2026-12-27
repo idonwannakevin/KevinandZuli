@@ -158,6 +158,48 @@ function draw(t,live){
   }
   c.restore()
  }
+ // The clouds land on the kick and spring back, independent of note density.
+ if(live||power){
+  const phase=beat%1,bar=beat%4
+  const downbeat=bar<1?1.35:1
+  const kick=Math.exp(-phase*7)*downbeat
+  const hop=Math.sin(Math.PI*phase)*Math.exp(-phase*1.6)
+  const squash=kick-.28*hop
+  for(const side of [-1,1]){
+   const x=180+side*(128+5*Math.sin(beat*Math.PI/4)),y=249-24*hop+4*Math.sin(beat*Math.PI/2)
+   c.save();c.translate(Math.round(x),Math.round(y))
+   c.scale(side*(1+.085*squash),1-.16*squash)
+   // Stepped cloud silhouette and a lavender underside.
+   function puff(p,dy,col){
+    rect(-32-p,-15+dy-p,64+2*p,12+2*p,col)
+    rect(-28-p,-20+dy-p,56+2*p,20+2*p,col)
+    rect(-24-p,-24+dy-p,14+2*p,10+2*p,col)
+    rect(12-p,-23+dy-p,10+2*p,10+2*p,col)
+    rect(-14-p,-29+dy-p,28+2*p,13+2*p,col)
+    rect(-10-p,-33+dy-p,20+2*p,8+2*p,col)
+    rect(-6-p,-35+dy-p,12+2*p,6+2*p,col)
+   }
+   puff(2,1,mix>.5?'#6462bd':'#8275ba')
+   puff(0,0,mix>.5?'#b6a1ff':'#bcdcff')
+   puff(-1,-4,mix>.5?'#e7eaff':'#fffdf3')
+   for(const k of [-1,1]){
+    rect(13*k-4,-13,8,4,'#ff9bb9')
+    if(phase<.11){
+     rect(8*k-3,-17,6,2,'#483974');rect(8*k-1,-19,3,2,'#483974')
+    }else rect(8*k-2,-19,4,6,'#483974')
+   }
+   rect(-2,-12,4,2,'#603e81')
+   c.restore()
+   const r=5+6*kick
+   spark(x+side*25,y-35,r+2,'#a56eb0');spark(x+side*25,y-35,r,'#ffe891')
+   spark(x+side*25,y-35,r*.52,'#fff')
+   if(phase<.34){
+    c.save();c.globalAlpha=1-phase/.34
+    for(const k of [-1,1])spark(x+k*(28+phase*38),y+1+phase*13,5*downbeat,'#fffde0')
+    c.restore()
+   }
+  }
+ }
  for(let i=0;i<10;i++){
   let u=((beat+i)%10/10)**2,y=176+464*u,w=10+218*u
   rect(180-w,y,w*2,1+2*u,'#ffffff65')
@@ -243,13 +285,25 @@ function draw(t,live){
   const ease=z=>1-(1-Math.min(z,1))**3
   // Keep the middle of the incoming lane clear, even on a late hit.
   c.save()
-  if(age<240){
-   const q=age/240,spread=1-(1-q)**2,flash=Math.max(0,1-age/105)
+  if(age<155){
+   const q=age/155,spread=ease(q),flash=Math.max(0,1-age/68)
    c.globalAlpha=1-q
    for(const side of [-1,1]){
     const x=180+side*(18+132*spread)
     rect(x-14,416,28,12,ink);rect(x-10,419,20,6,white)
     spark(x,422,12+9*flash,gold);spark(x,422,8+6*flash,white)
+   }
+   // Sharp, short facets radiate into the margins of the lane.
+   if(age<100){
+    const f=age/100
+    c.globalAlpha=1-f*f
+    for(const side of [-1,1])for(let i=0;i<(plus?3:2);i++){
+     const inner=18+spread*54,outer=inner+(1-f)*[72,50,37][i]
+     const slope=[-.27,.34,-.51][i]
+     const y=422+slope*inner
+     poly([[180+side*inner,y-5],[180+side*outer,422+slope*outer],[180+side*inner,y+5]],i?gold:ink)
+     poly([[180+side*inner,y-2],[180+side*outer,422+slope*outer],[180+side*inner,y+2]],white)
+    }
    }
    c.globalAlpha=flash
    rect(45,418,270,8,white)
@@ -278,7 +332,7 @@ function draw(t,live){
   }
   c.restore()
   c.save()
-  const zoom=.8+.36*ease(age/62)-.16*ease(Math.max(0,age-62)/120)
+  const zoom=.94+.25*ease(age/33)-.19*ease(Math.max(0,age-33)/82)
   c.translate(180,145-11*p);c.scale(zoom,zoom)
   c.globalAlpha=Math.min(1,(1-p)*4)
   const size=plus?26:24

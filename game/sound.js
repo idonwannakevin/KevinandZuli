@@ -15,7 +15,7 @@ function flourish(rate){
 function samples(rate,tier){
  if(tier===4)return flourish(rate)
  const plus=tier===3,perfect=tier>=2
- const buffer=new Float32Array(Math.ceil(rate*(plus?.235:perfect?.172:.085)))
+ const buffer=new Float32Array(Math.ceil(rate*(plus?.132:perfect?.095:.085)))
  const tau=2*Math.PI
  let seed=17
  for(let i=0;i<buffer.length;i++){
@@ -23,10 +23,13 @@ function samples(rate,tier){
   seed=seed*16807%2147483647
   const attack=(seed/1073741824-1)*.25*Math.exp(-t*550)
   const tap=.41*Math.sin(tau*(124*t+.89*(1-Math.exp(-t*170))))*Math.exp(-t*74)
-  const chime=(.23*Math.sin(tau*1046.5*t)+.09*Math.sin(tau*2093*t))*Math.exp(-t*29)
-  const s=Math.max(0,t-.029)
-  const sparkle=.136*Math.sin(tau*1568*s)*Math.exp(-s*23)
-  buffer[i]=(attack+tap+(perfect?chime:0)+(plus?sparkle:0))*Math.min(1,t*2300,(buffer.length-i)/180)*(perfect?.69:tier===1?.45:.27)
+  // A dry wooden click with a brief glass overtone.
+  const snap=.32*Math.sin(tau*(1730*t+.66*(1-Math.exp(-440*t))))*Math.exp(-t*225)
+  const chime=(.29*Math.sin(tau*1046.5*t)+.13*Math.sin(tau*2093*t)+.07*Math.sin(tau*3190*t))*Math.exp(-t*48)
+  const s=Math.max(0,t-.009)
+  const sparkle=.165*Math.sin(tau*1568*s)*Math.exp(-s*38)
+  const hit=perfect?1.12*attack+.57*tap+snap+chime+(plus?sparkle:0):attack+tap
+  buffer[i]=hit*Math.min(1,t*(perfect?5000:2300),(buffer.length-i)/180)*(perfect?.78:tier===1?.45:.27)
  }
  return buffer
 }
@@ -42,7 +45,7 @@ function createSound(wxApi){
   ac=null
   for(let i=0;i<5;i++){
    const a=wxApi?wxApi.createInnerAudioContext():new Audio()
-   a.src='hit'+i+'.wav';fallback.push(a)
+   a.src='hit'+i+'.wav'+(wxApi?'':'?v=16');fallback.push(a)
   }
  }
  function unlock(){if(ac&&ac.state==='suspended'&&ac.resume)ac.resume()}
