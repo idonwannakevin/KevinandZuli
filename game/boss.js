@@ -162,26 +162,68 @@ function createBattle(chart,transport){
   if(!b.hp||b.mode!=='play')return null
   return attacks.find(a=>a.time>=t-225&&a.time-t<=660&&(!block||block.i!==a.i))
  }
+ const forms=['','夜翼','双刃','狂暴']
+ function ease(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+ function morph(){
+  return b.mode==='ready'?Math.max(0,Math.min(1,1-(b.until-Date.now())/(2*beat))):1
+ }
  // The flying body is articulated about the shoulders and wing knuckles.
  function creature(c,t,fold,sweep,kick,flash,quiet){
   const age=t-downAt
   if(age>280)return
-  const phase=t/beat*Math.PI*2
+  const transition=morph(),unlock=ease((transition-.15)/.55)
+  const armor=b.phase===2?unlock:b.phase===3?1:0
+  const rage=b.phase===3?unlock:0
+  const surge=quiet?0:Math.sin(transition*Math.PI)**3
+  const phase=(t/beat+2*(transition-1))*Math.PI*2
   const fall=Math.min(1,Math.max(0,age/280))
-  const flap=quiet?0:Math.sin(phase)
+  const flap=quiet?0:Math.sin(phase)+.23*rage*Math.sin(phase*2)
   const ink='#100e32',shell=flash?'#fff':rose,edge=flash?'#fff':'#c8afff'
   const poly=(pts,col)=>{
    c.fillStyle=col;c.beginPath();for(const pt of pts)c.lineTo(...pt);c.closePath();c.fill()
   }
   c.save()
-  c.translate(180+(quiet?0:5*Math.sin(phase*.25)),96+flap*2+5*sweep-7*kick)
+  c.beginPath();c.rect(0,56,360,81);c.clip()
+  const dive=quiet?0:sweep*rage
+  const mantle=rage>.55?'#ff346c':blue
+  c.translate(180+(quiet?0:5*Math.sin(phase*.25)+14*dive-7*fold*rage),96+flap*2+4*sweep+3*dive-5*fold*rage-7*kick)
+  c.scale(1+armor*.05+rage*.06+.1*dive+.055*surge,1+.03*dive)
   c.scale(1-.78*fall,1-.7*fall)
   c.globalAlpha=1-fall*fall
-  c.rotate(-kick*.15)
+  c.rotate(-kick*.15+.075*dive)
   c.lineJoin='round'
   for(const sign of [-1,1]){
    c.save();c.scale(sign,1)
-   c.translate(14,1);c.rotate(-.08*flap-.22*fold+.16*sweep)
+   // Two independent crescent blades unfold from the shoulder sockets.
+   if(armor>0){
+    c.save();c.globalAlpha*=armor
+    c.scale(.48+.52*armor,1)
+    c.translate(-9*fold+6*sweep,flap*2)
+    const tip=116+rage*12
+    poly([[19,6],[59,2],[97,-3],[tip,0],[94,20],[72,27],[82,15],[38,23]],ink)
+    poly([[29,8],[91,0],[tip-5,1],[92,16],[78,22],[89,10],[44,19]],rage>.55?'#a22258':'#207fa1')
+    poly([[33,11],[tip-6,1],[88,10],[48,17]],mantle)
+    stroke(c,[[91,16],[tip-4,2],[tip+7,-7]],edge,1.8)
+    poly([[26,12],[42,18],[31,29],[16,21]],ink)
+    poly([[21,17],[37,18],[30,25]],mantle)
+    if(rage>0){
+     c.globalAlpha*=rage
+     // Long dorsal lances, a second pair of talons and powered vents.
+     const reach=125+6*flap+5*dive
+     poly([[24,-10],[55,-26],[88,-20],[reach,-32],[98,-9],[59,-5]],ink)
+     poly([[36,-12],[56,-23],[88,-17],[reach-3,-30],[93,-10]],'#b62165')
+     stroke(c,[[58,-22],[88,-17],[reach-3,-30]],'#ff769e',2.4)
+     poly([[45,17],[78,14],[104,26],[77,24],[57,31]],ink)
+     poly([[51,18],[78,17],[98,24],[74,21],[59,28]],'#ff3976')
+     if(!quiet)for(let k=0;k<3;k++){
+      const d=(t/520+k/3)%1
+      c.globalAlpha=(1-fall*fall)*rage*(1-d)*.75
+      stroke(c,[[109+22*d,6-8*k],[118+22*d,3-8*k]],'#ff739b',2)
+     }
+    }
+    c.restore()
+   }
+   c.translate(14,1);c.rotate(-.08*flap-.22*fold+.16*sweep+.13*dive);c.scale(1+.13*rage,1)
    // Serrated flight feathers swivel below the upper armour.
    c.save();c.translate(30,-16);c.rotate(-.24*flap-.24*fold+.47*sweep)
    for(let k=2;k>=0;k--){
@@ -208,6 +250,21 @@ function createBattle(chart,transport){
   poly([[-18,4],[0,-8],[18,4],[12,24],[0,34],[-12,24]],ink)
   poly([[-14,7],[0,4],[14,7],[8,22],[0,30],[-8,22]],'#643da9')
   poly([[-12,10],[0,15],[12,10],[7,21],[0,25],[-7,21]],'#211444')
+  if(armor>0){
+   c.save();c.globalAlpha*=armor
+   for(const sign of [-1,1]){
+    c.save();c.scale(sign,1)
+    poly([[13,-11],[29,-28],[43,-24],[33,-15],[30,1],[16,10]],ink)
+    poly([[19,-10],[30,-24],[39,-23],[30,-15],[26,1],[20,4]],mantle)
+    if(rage>0){
+     c.globalAlpha*=rage
+     poly([[3,-17],[15,-32],[19,-22],[39,-31],[23,-10]],ink)
+     poly([[9,-17],[15,-28],[18,-18],[34,-27],[21,-12]],'#ff456f')
+    }
+    c.restore()
+   }
+   c.restore()
+  }
   // Helmet, luminous visor and ear inserts.
   poly([[-27,-29],[-10,-19],[0,-23],[10,-19],[27,-29],[23,5],[12,15],[0,19],[-12,15],[-23,5]],ink)
   poly([[-24,-25],[-9,-16],[0,-20],[9,-16],[24,-25],[20,3],[10,12],[0,15],[-10,12],[-20,3]],shell)
@@ -217,9 +274,28 @@ function createBattle(chart,transport){
    else poly([[sign*3,-3],[sign*16,-9],[sign*12,0],[sign*6,2]],fold+sweep>.1?rose:blue)
   }
   poly([[-4,4],[4,4],[0,8]],'#ffadcf')
+  if(rage>0){
+   c.save();c.globalAlpha*=rage
+   poly([[-10,-16],[0,-32],[10,-16],[0,-9]],ink)
+   poly([[-6,-17],[0,-28],[6,-17],[0,-12]],'#ff3261')
+   for(const sign of [-1,1]){
+    poly([[sign*3,-3],[sign*19,-10],[sign*13,1],[sign*6,2]],'#ff345e')
+    stroke(c,[[sign*6,-1],[sign*14,-5]],'#fff1e0',1.8)
+    poly([[sign*6,8],[sign*14,5],[sign*9,15]],'#fff4dc')
+   }
+   ring(c,0,20,10+fold*2,'#ff315d',2.6)
+   c.restore()
+  }
   flare(c,0,-15,4,'#fff')
-  flare(c,0,20,8+fold*5,fold>.1?rose:blue);flare(c,0,20,4,'#fff')
+  flare(c,0,20,8+fold*5+rage*3,fold>.1?rose:mantle);flare(c,0,20,4,'#fff')
   if(fold>0)ring(c,0,20,18-6*fold,rose,2)
+  if(surge>.01){
+   c.globalAlpha=surge*.9
+   for(const sign of [-1,1]){
+    const x=sign*(34+transition*98)
+    flare(c,x,-5,9,mantle);stroke(c,[[x,-5],[x*.65,1]],mantle,2)
+   }
+  }
   c.restore()
  }
  function hud(c,t,box,text,rect,quiet,run){
@@ -241,7 +317,7 @@ function createBattle(chart,transport){
   const hp=b.hp+(impact<0?shot.loss:0)
   creature(c,t,fold,sweep,kick,t>=downAt|| (heavy?impact<85:normal&&t-hitAt<35),quiet)
   box(10,6,340,50,'#26214a')
-  text(hp?'夜翼 '+b.phase+'/3':'已击破',51,26,13,'#ffe3f4')
+  text(hp?forms[b.phase]+' '+b.phase+'/3':'已击破',51,26,13,'#ffe3f4')
   text(hp+' / '+max,304,26,12,'#fff')
   rect(89,17,172,8,'#574065')
   if(heavy)rect(89,17,172*(hp+shot.loss*(1-impact/310))/max,8,'#fff')
@@ -249,7 +325,7 @@ function createBattle(chart,transport){
   text('盾 '+b.shield,48,46,13,block&&block.miss&&t-block.t<260?rose:'#71fff7')
   text('反击',104,46,12,'#d7eaff')
   for(let k=0;k<b.counter;k++)rect(124+k*14,37,11,8,k<b.charge?blue:'#564f81')
-  const label=!hp?(t-downAt<1370?'夜翼破碎':'星光入包'):block&&block.miss&&t-block.t<200?'破盾 −1':heavy?'重击 −'+shot.damage:impact<0?'反击发射':age<300?b.log:left<390?'刃光来袭':'★ 漏接扣盾'
+  const label=b.mode==='ready'?'形态切换':!hp?(t-downAt<1370?'夜翼破碎':'星光入包'):block&&block.miss&&t-block.t<200?'破盾 −1':heavy?'重击 −'+shot.damage:impact<0?'反击发射':age<300?b.log:left<390?(b.phase===3?'狂暴爪击':b.phase===2?'双刃齐发':'刃光来袭'):'★ 漏接扣盾'
   text(label,276,46,13,heavy||impact<0?blue:'#ffe49e')
   rect(20,54,320*Math.min(1,t/chart.durationMs),2,'#70b7d9')
   if(t>downAt+320){
@@ -350,7 +426,30 @@ function createBattle(chart,transport){
   if(a&&a.time-t<=375){
    const u=Math.min(1,1-(a.time-t)/375)
    const track=[[0,180,116],[.20,263,78],[.38,323,96],[.5,340,142],[.72,302,206],[1,293,373]]
-   bolt(c,track,u,rose,quiet)
+   if(b.phase>=2&&!quiet){
+    // All blades converge on the same beat at the same guard point.
+    const count=b.phase===3?2:1
+    for(let k=0;k<count;k++){
+     const side=k===0?-1:1,pts=[]
+     for(let q=0;q<=14;q++){
+      const v=Math.max(0,u-q*.021),[x,y]=path(track,v)
+      pts.push([Math.min(354,Math.max(v>.45?269:0,x+side*22*Math.sin(v*Math.PI))),y+side*9*Math.sin(v*Math.PI)])
+     }
+     stroke(c,pts,b.phase===3?'#ae245e':'#165f82',5)
+     stroke(c,pts,b.phase===3?'#ff7395':blue,2)
+     flare(c,...pts[0],6,'#fff')
+    }
+    if(b.phase===3){
+     const f=Math.min(1,u*2.7)
+     c.globalAlpha=.72*(1-f)
+     for(const side of [-1,1])for(let q=0;q<3;q++){
+      const x=180+side*(45+62*f),y=81+q*15
+      stroke(c,[[x,y],[x+side*35,y+7]],'#ff437a',3)
+     }
+     c.globalAlpha=1
+    }
+   }
+   bolt(c,track,u,b.phase===3?'#ff326c':rose,quiet)
    const [x,y]=path(track,u)
    if(u>.56){
     c.save();c.translate(x,y);c.rotate(-.21)
@@ -405,15 +504,16 @@ function createBattle(chart,transport){
  }
  function overlay(c,box,text,rect){
   if(b.mode==='ready'){
-   box(112,127,136,42,'#342856')
-   text('准备  '+Math.max(1,Math.ceil((b.until-Date.now())/beat)),180,155,19,'#fff')
+   c.save();c.font='bold 17px sans-serif';c.lineWidth=4;c.strokeStyle='#161338';c.textAlign='center'
+   c.strokeText((b.phase===3?'狂暴觉醒':'双刃展开')+'   ·   '+Math.max(1,Math.ceil((b.until-Date.now())/beat)),180,157);c.restore()
+   text((b.phase===3?'狂暴觉醒':'双刃展开')+'   ·   '+Math.max(1,Math.ceil((b.until-Date.now())/beat)),180,157,17,b.phase===3?'#ffacca':'#85ffff')
    return
   }
   if(b.mode!=='pick')return
   rect(0,0,360,640,'rgba(9,8,33,.88)')
   face(c,180,60,1.55,false,Date.now()/1100)
-  text(b.phase?'第 '+(b.phase+1)+' 阶段  ·  技能升级':'夜翼来袭  ·  选择初始技能',180,122,21,'#fff')
-  text('命中攻击，Perfect 蓄力反击',180,153,15,'#6fffee')
+  text(b.phase?(b.phase===2?'终章 · 狂暴觉醒':'二阶段 · 双刃展开'):'夜翼来袭  ·  选择初始技能',180,122,21,'#fff')
+  text(b.phase?'多道刃光，仍只滑一次':'命中攻击，Perfect 蓄力反击',180,153,15,'#6fffee')
   text('★ 音符照常滑，漏接扣盾。曲终前击破夜翼',180,179,13,'#ffdaed')
   b.offered.forEach((id,j)=>{
    const y=205+j*86

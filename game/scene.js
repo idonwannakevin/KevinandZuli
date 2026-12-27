@@ -937,7 +937,7 @@ function draw(t,live){
  }
  const cycle=beat+.5*(distance(first)+distance(second))
  cat.pace(intensity,cycle,charge,launch)
- const age=t-last,p=age/(live&&hit===5?125:430),pose=cat.pose(t),plus=grade==='PERFECT+',perfect=plus||grade==='PERFECT'
+ const age=battle&&battle.b.mode==='ready'?999:t-last,p=age/(live&&hit===5?125:430),pose=cat.pose(t),plus=grade==='PERFECT+',perfect=plus||grade==='PERFECT'
  if((urban||battle&&live)&&p>=0&&p<1){
   c.save()
   c.globalAlpha=Math.min(1,(1-p)*3)
