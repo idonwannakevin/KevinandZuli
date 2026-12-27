@@ -910,10 +910,16 @@ function draw(t,live){
  }
  const lineY=422
  const tri=multi&&live
+ // Let the visual cue move on while late touch samples are still being
+ // resolved. A fork stays visible until its choice is actually committed.
+ const currentNote=chart.notes[index]
+ const expired=tri&&currentNote&&touch&&!rails.open(index)&&
+  t>currentNote.time+windowMs+Math.max(0,bias[turnHeld()?1:0])
+ const cue=expired?index+1:index
  const railUI=tri?{urban,trip,air,line:lineY,notes,colors:urban?cityTones:tones,quiet:urban&&!cityFX,
    marked:battle&&battle.b.hp&&battle.marked,text,linked:links,traceAt:trace.at,delta,age:t-last,
-   route:links[index]||routes.find(r=>t>=r.first-1020&&t<r.first)}:null
- if(tri){rails.draw(c,t,index,railUI,false)}else{
+   route:links[cue]}:null
+ if(tri){rails.draw(c,t,cue,railUI,false)}else{
  if(urban){
   rect(32,419,296,6,'#183145');rect(32,420.5,296,3,'#61f9f0')
   for(const x of [32,328])poly([[x-5,422],[x,415],[x+5,422],[x,429]],'#61f9f0')
@@ -1373,10 +1379,11 @@ function draw(t,live){
  }
  if(tri){
   const status=rails.stats()
-  banner(trip?'夜航救援    ·    '+run.score+' 分':'三星连线 ×'+status.rings+'    ·    分岔达成 '+status.won+'/'+status.choices,180,624,13)
+  const summary=trip?'夜航救援    ·    '+run.score+' 分':'三星连线 ×'+status.rings+'    ·    分岔达成 '+status.won+'/'+status.choices
+  banner(rails.feedback(cue,t,railUI)||summary,180,624,13)
  }else if(!power)banner(!live&&hasHome&&!panel?'‹  返回首页':pose.rig>.5&&pose.row===0?"冲刺":label[pose.row],180,622,14)
  if(battle&&live)battle.effects(c,t,urban&&!cityFX,pickup.anchor(pose),tri)
- if(tri)rails.draw(c,t,index,railUI,true)
+ if(tri)rails.draw(c,t,cue,railUI,true)
  if(battle&&live&&battle.b.mode==='ready')battle.overlay(c,box,text,rect)
  if(panel){
   const result=panel==='result',counts=result?run.items:bag
