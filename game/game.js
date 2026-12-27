@@ -1,17 +1,23 @@
-const make=require('./cat.js'),scene=require('./scene.js'),chart=require('./chart.js')
+const make=require('./cat.js'),scene=require('./scene.js'),songs=[require('./neon.js'),require('./chart.js')]
 const canvas=wx.createCanvas(),img=wx.createImage(),audio=wx.createInnerAudioContext()
 const info=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync()
 canvas.width=720;canvas.height=1280
-audio.src='happy.mp3'
-const bg=wx.createImage();bg.src='sky.png'
+let s,sync,slot=0
+const bg=wx.createImage();bg.src='day.jpg'
 const night=wx.createImage();night.src='night.jpg'
 const sound=require('./sound.js').createSound(wx)
 let enabled=true
-const notes=require('./themes.js')(()=>wx.createImage(),chart)
-const s=scene(canvas,img,chart,make(img),bg,sound,notes,{get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)},night)
+const notes=require('./themes.js')(()=>wx.createImage(),songs[0])
+function select(i){
+ slot=i
+ const chart=songs[slot]
+ audio.src=chart.audio
+ s=scene(canvas,img,chart,make(img,chart.bpm),bg,sound,notes,{get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)},night)
+sync=require('./timing.js').timing(canvas,()=>audio.currentTime*1000,()=>Date.now(),chart.bpm,{get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)},()=>{audio.seek(0);audio.play()},()=>audio.stop())
+}
 let live=false,ready=false
 const practiceStart=Date.now()
-const sync=require('./timing.js').timing(canvas,()=>audio.currentTime*1000,()=>Date.now(),chart.bpm,{get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)},()=>{audio.seek(0);audio.play()},()=>audio.stop())
+select(0)
 function time(){return live?sync.time():Date.now()-practiceStart}
 function point(e){let p=e.touches[0];return [360*p.clientX/info.windowWidth,640*p.clientY/info.windowHeight]}
 wx.onTouchStart(e=>{if(!ready)return
@@ -19,6 +25,7 @@ wx.onTouchStart(e=>{if(!ready)return
  let [x,y]=point(e)
  if(sync.active()){sync.pointer(x,y);return}
  if(!live&&s.menu(x,y,time()))return
+ if(!live&&s.canStart(time())&&y>=175&&y<=225&&x>40&&x<320){select(1-slot);return}
  if(!live&&s.canStart(time())&&y>=235&&y<=346&&x>=17&&x<=343){notes.next();return}
  if(!live&&s.idle(time())&&y>130&&y<171&&x>109&&x<251){enabled=sound.toggle();return}
  if(!live&&s.idle(time())&&y>79&&y<121&&x>=129&&x<=231){sync.open();return}

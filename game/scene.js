@@ -168,7 +168,7 @@ function draw(t,live){
  function banner(str,x,y,size,color='#fff'){
   c.font='900 '+size+'px sans-serif';c.textAlign='center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#463877';c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
  }
- banner(power?'✦ 星光共鸣 ✦':'晴空小步',180,47,22,'#fff5c9')
+ banner(power?'✦ 星光共鸣 ✦':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
  function box(x,y,w,h,fill,border='#fff3cf'){
   rect(x+4,y,w-8,h,border);rect(x,y+4,w,h-8,border)
   rect(x+5,y+2,w-10,h-4,fill);rect(x+2,y+5,w-4,h-10,fill)
@@ -188,6 +188,9 @@ function draw(t,live){
   if(live){rect(44,113,272,3,'#443171');rect(44,113,272*index/chart.notes.length,3,'#fff5c2')}
  }
  if(!live&&!panel&&!power){
+  box(47,179,266,42,'#514080')
+  banner('‹   切歌   ·   '+(chart.bpm===128?'霓虹跃迁':'晴空小步')+'   '+chart.bpm+' BPM   ›',180,205,15,'#fff6b8')
+
   box(27,355,146,38,'#564080')
   box(187,355,146,38,'#834986')
   banner('我的背包',100,380,15)
@@ -195,6 +198,9 @@ function draw(t,live){
  }
  if(!live&&!power&&!panel){banner('云团  ·  动作练习',180,73,12);rect(43,85,84,28,'#51408099');rect(233,85,84,28,'#51408099');banner('自动演示',85,106,14);banner('手动试拍',275,106,14)}
  if(!live&&!panel&&!power){
+  box(47,179,266,42,'#514080')
+  banner('‹   切歌   ·   '+(chart.bpm===128?'霓虹跃迁':'晴空小步')+'   '+chart.bpm+' BPM   ›',180,205,15,'#fff6b8')
+
   box(129,84,102,31,'#643e87')
   banner('节奏校准',180,105,14)
  }
@@ -218,7 +224,7 @@ function draw(t,live){
     banner(delta===0?'正中':(delta>0?'晚 ':'早 ')+Math.abs(delta)+' ms',180,473,14)
  }
  if(live)for(let i=chart.notes.length-1;i>=index;i--){
- const n=chart.notes[i],u=1-(n.time-t)/2000;if(u<0)continue
+ const n=chart.notes[i],u=1-(n.time-t)/(chart.previewMs||2000);if(u<0)continue
  const y=422+238*(u-1)+4*(.48+.52*u),w=26+u*54,id=names.indexOf(n.direction)
  if(notes)notes.draw(c,id,180,y,.48+.52*u,colors[id])
  }

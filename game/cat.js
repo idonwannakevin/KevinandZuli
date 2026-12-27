@@ -1,10 +1,11 @@
-function createCat(image){
+function createCat(image,bpm=110){
+ const stride=60000/bpm
  let action='RUN',start=0
- const clips={RUN:[0,545],UP:[1,425],DOWN:[2,360],LEFT:[3,325],RIGHT:[4,325],MISS:[5,300]}
+ const clips={RUN:[0,stride],UP:[1,425],DOWN:[2,360],LEFT:[3,325],RIGHT:[4,325],MISS:[5,300]}
  function play(name,ms){action=clips[name]?name:'RUN';start=ms}
  function pose(ms){
  let [row,duration]=clips[action], t=Math.max(0,ms-start)/duration
- if(t>=1||row===0){row=0;t=ms/545%1}
+ if(t>=1||row===0){row=0;t=ms/stride%1}
  const k=Math.sin(t*Math.PI)
  return {row,frame:Math.floor(t*8),x:74*k*((row===4)-(row===3)),y:row===1?-46*k:0}
  }
@@ -31,7 +32,7 @@ function createCat(image){
   if(p.row===0){
    // One soft trail per footfall, timed to the running cycle.
    for(let i=0;i<2;i++){
-    const phase=(ms/545+.5*i)%1,side=i?1:-1
+    const phase=(ms/stride+.5*i)%1,side=i?1:-1
     c.globalAlpha=.78*(1-phase)
     glint(side*(14+21*phase),1+16*phase,4-2*phase,'#ffec9e')
     dot(side*(21+28*phase),10*phase,2.3-phase,'#d4fffb')

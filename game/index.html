@@ -1,14 +1,14 @@
-<!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>晴空小步 · 云团</title>
+<!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>霓虹跃迁 · 云团</title>
 <style>*{box-sizing:border-box}body{background:linear-gradient(#def3ff,#fff1e3 65%,#eee6ff);min-height:100vh;color:#3e335f;margin:0;text-align:center;font:14px system-ui}main{margin:10px auto;width:min(96vw,410px)}canvas{height:min(66dvh,162vw);border-radius:20px;touch-action:none;box-shadow:0 8px 28px #44337722;outline:4px solid white}nav{display:flex;gap:5px;margin:9px 0}button,a{flex:1;border:none;background:white;color:inherit;font:bold 14px system-ui;padding:10px 0;border-radius:10px;cursor:pointer}button:hover,button:active{background:#d6c6ff}nav+nav button:first-child{background:#534295;color:white}a{color:#574090}p{margin:7px;font-size:12px}</style>
 <main><canvas width=720 height=1280></canvas>
 <nav><button data-d=LEFT>← 左闪</button><button data-d=UP>↑ 跳跃</button><button data-d=DOWN>↓ 滑铲</button><button data-d=RIGHT>→ 右闪</button><button data-d=MISS>失误</button></nav>
 <nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip">下载源码</a></nav>
 <nav><button onclick="previewHit(false)">PERFECT</button><button onclick="previewHit(true)">PERFECT+</button><button onclick="this.textContent=sound.toggle()?'打击音 · 开':'打击音 · 关'">打击音 · 开</button></nav>
-<p id=tip>先点「节奏校准」，再手动试拍。两颗星靠拢时跟鼓声滑动。</p>
+<p id=tip>点「手动试拍」开始。跟鼓点滑动，点「切歌」可对比原曲。</p>
 <small>happy tune · syncopika · CC BY 3.0 · <a href="说明.txt">署名与说明</a></small></main>
-<script src=timing.js?v=10></script><script src=themes.js?v=10></script><script src=sound.js?v=10></script><script src=cat.js?v=10></script><script src=scene.js?v=10></script><script>
-const cv=document.querySelector('canvas'),img=new Image(),music=new Audio('happy.mp3?v=10')
-const bg=new Image();bg.src='sky.png'
+<script src=timing.js?v=11></script><script src=themes.js?v=11></script><script src=sound.js?v=11></script><script src=cat.js?v=11></script><script src=scene.js?v=11></script><script>
+const cv=document.querySelector('canvas'),img=new Image(),music=new Audio()
+const bg=new Image();bg.src='day.jpg'
 const night=new Image();night.src='night.jpg'
 const sound=createSound()
 document.addEventListener('pointerdown',sound.unlock)
@@ -24,7 +24,16 @@ function start(auto){if(!s)return;sync.cancel();music.currentTime=0;sync.reset()
 function stopDemo(){sync?.cancel();music.pause();live=false;s.reset(false)}
 music.onended=()=>{if(live){live=false;s.finish()}}
 function frame(){if(sync.active()){sync.draw();requestAnimationFrame(frame);return}const t=time();if(live)s.update(t);s.draw(t,live);requestAnimationFrame(frame)}
-img.onload=async()=>{const map=await(await fetch('normal.json')).json();sync=timing(cv,()=>music.currentTime*1000,()=>performance.now(),map.bpm,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},()=>{music.currentTime=0;music.play().catch(()=>{sync.cancel();tip.textContent='音乐加载失败，请重试'})},()=>music.pause());notes=createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img),bg,sound,notes,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},night);frame()};img.src='cat.png?v=10'
+let maps,slot=0
+function select(i){
+ slot=i
+ const map=maps[i]
+ music.src=map.audio+'?v=11'
+ sync=timing(cv,()=>music.currentTime*1000,()=>performance.now(),map.bpm,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},()=>{music.currentTime=0;music.play().catch(()=>{sync.cancel();tip.textContent='音乐加载失败，请重试'})},()=>music.pause());notes=notes||createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img,map.bpm),bg,sound,notes,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},night);}
+img.onload=async()=>{
+ maps=await Promise.all(['neon.json','normal.json'].map(file=>fetch(file+'?v=11').then(r=>r.json())))
+ select(0);frame()
+};img.src='cat.png?v=11'
 document.querySelectorAll('[data-d]').forEach(b=>b.onpointerdown=e=>{if(sync?.active())return;if(b.dataset.d==='MISS'&&live)stopDemo();s?.input(b.dataset.d,time(),live)})
 onkeydown=e=>{if(!sync?.active()&&!e.repeat&&e.key.startsWith('Arrow')){e.preventDefault();s?.input(e.key.slice(5).toUpperCase(),time(),live)}}
 cv.onpointerdown=e=>{
@@ -32,6 +41,7 @@ cv.onpointerdown=e=>{
  if(!sync)return
  if(sync.active()){cv.setPointerCapture(e.pointerId);sync.pointer(x,y);return}
  if(!live&&s?.menu(x,y,time()))return
+ if(!live&&s.canStart(time())&&y>=175&&y<=225&&x>40&&x<320){select(1-slot);return}
  if(!live&&s.canStart(time())&&y>=235&&y<=346&&x>=17&&x<=343){notes?.next();return}
  if(!live&&s.idle(time())&&y>79&&y<121&&x>=129&&x<=231){sync.open();return}
  if(!live&&s?.canStart(time())&&e.offsetY*640/cv.clientHeight<122&&e.offsetY*640/cv.clientHeight>80){start(e.offsetX<cv.clientWidth/2);return}cv.setPointerCapture(e.pointerId);s?.down(e.offsetX*360/cv.clientWidth,e.offsetY*640/cv.clientHeight,time())}
