@@ -68,7 +68,54 @@ function victorySound(rate,arrival){
  }
  return data
 }
+// Two short transformations, rendered once. Both end before the shortest count-in.
+function shiftSamples(rate,rage){
+ const duration=rage ? .72:.61,data=new Float32Array(Math.round(rate*duration))
+ const tau=2*Math.PI,sin=Math.sin,exp=Math.exp
+ const smooth=u=>{u=Math.min(1,Math.max(0,u));return u*u*(3-2*u)}
+ let seed=381,phase=0,carrier=0,low=0,high=0,drift=0,peak=.001
+ const k=f=>1-exp(-tau*f/rate),l=k(280),h=k(3900),d=k(39)
+ for(let i=0;i<data.length;i++){
+  const t=i/rate
+  seed=seed*16807%2147483647
+  const n=seed/1073741824-1
+  low+=l*(n-low);high+=h*(n-high);drift+=d*(n-drift)
+  const air=high-low
+  let v=0
+  if(!rage){
+   // Rising servo, two latches with different metal resonances.
+   const glide=smooth(t/.09)*(1-smooth((t-.31)/.13))
+   v=glide*(.06*sin(tau*(310*t+540*t*t)+.85*sin(tau*73*t))+.095*air)
+   for(let j=0;j<2;j++){
+    const u=t-(j ? .415:.17)
+    if(u<0)continue
+    const a=tau*u*(j?659.25:493.88)
+    v+=Math.min(1,u*1900)*((.24*sin(a)+.11*sin(2.62*a)+.06*sin(4.14*a))*exp(-27*u)
+      +.64*air*exp(-119*u)+.33*sin(tau*(142*u+1.5*(1-exp(-88*u))))*exp(-42*u))
+   }
+  }else{
+   // A gated, detuned gear growl with moving vocal resonances and a piston slam.
+   const open=smooth((t-.11)/.155),drop=smooth((t-.26)/.41)
+   const f=56+51*open-58*drop+4*sin(37*t)+17*drift
+   phase+=tau*f/rate
+   carrier+=tau*(345+270*open-320*drop+32*sin(26*t))/rate
+   const gear=phase+.32*sin(phase*.51)+.17*air
+   const pulse=.74+.26*sin(phase*.48+1.7*sin(phase*.24))
+   const body=Math.tanh(1.7*sin(gear)+.83*sin(gear*2.013)+.75*sin(gear*3.04))
+   const throat=sin(carrier+2.7*sin(gear))+.46*sin(2.21*carrier+3.1*sin(gear*.49))
+   const env=smooth(t/.115)*(.3+.7*open)*(1-smooth((t-.39)/.33))
+   v=env*(.48*body+.25*pulse*throat+.32*air*pulse+.12*sin(gear*.51))
+   const u=t-.245
+   if(u>0)v+=Math.min(1,u*3000)*(.74*sin(tau*(74*u+2.8*(1-exp(-63*u))))*exp(-20*u)+.46*air*exp(-73*u))
+  }
+  data[i]=v*smooth((duration-t)/.032);peak=Math.max(peak,Math.abs(data[i]))
+ }
+ const gain=(rage ? .67:.43)/peak
+ for(let i=0;i<data.length;i++)data[i]*=gain
+ return data
+}
 function samples(rate,tier){
+ if(tier===15||tier===16)return shiftSamples(rate,tier===16)
  if(tier>=13)return victorySound(rate,tier===14)
  if(tier>=8)return combatSamples(rate,tier)
  if(tier>=5)return rushSamples(rate,tier)
@@ -133,14 +180,14 @@ function createSound(wxApi,music){
   if(ac.createGain){
    combatBus=ac.createGain();combatBus.connect(ac.destination)
   }
-  for(let i=0;i<15;i++){
+  for(let i=0;i<17;i++){
    const rate=ac.sampleRate||44100,data=samples(rate,i),clip=ac.createBuffer(1,data.length,rate)
    for(let k=0;k<data.length;k++)data[k]*=level
    clip.getChannelData(0).set(data);clips.push(clip)
   }
  }catch(e){
   ac=null
-  for(let i=0;i<15;i++){
+  for(let i=0;i<17;i++){
    const a=wxApi?wxApi.createInnerAudioContext():new Audio()
    a.volume=level
    a.src='hit'+i+'.wav'+(wxApi?'':'?v=22');fallback.push(a)
@@ -148,6 +195,12 @@ function createSound(wxApi,music){
  }
  function unlock(){if(ac&&ac.state==='suspended'&&ac.resume)ac.resume()}
  let lastClick=-Infinity
+ let shift=null
+ function stopShift(){
+  if(!shift)return
+  try{if(ac||wxApi)shift.stop();else shift.pause()}catch(e){}
+  shift=null
+ }
  let rush=null
  function stopRush(){
   if(!rush)return
@@ -155,15 +208,17 @@ function createSound(wxApi,music){
   rush=null
  }
  function play(g,late=0){
-  const i=['GOOD','GREAT','PERFECT','PERFECT+','RESONANCE','RISE128','RISE110','WIND','BLADE','GUARD','LAUNCH','IMPACT','BREAK','SHATTER','ABSORB'].indexOf(g)
+  const i=['GOOD','GREAT','PERFECT','PERFECT+','RESONANCE','RISE128','RISE110','WIND','BLADE','GUARD','LAUNCH','IMPACT','BREAK','SHATTER','ABSORB','DEPLOY','ROAR'].indexOf(g)
   if(i<0||!enabled)return
   try{
-   const rushClip=i>=5&&i<=7,combat=i>=8
+   const rushClip=i>=5&&i<=7,combat=i>=8&&i<15
+   if(i>=15)stopShift()
    if(rushClip)stopRush()
    if(i<4)lastClick=Date.now()
    if(ac){
     const source=ac.createBufferSource()
     source.buffer=clips[i]
+    if(i>=15)shift=source
     // Duck only the battle bus underneath a judgement, never music or Perfect.
     if(i<4&&combatBus&&combatBus.gain&&combatBus.gain.cancelScheduledValues){
      const a=combatBus.gain,t=ac.currentTime
@@ -179,11 +234,12 @@ function createSound(wxApi,music){
     const a=fallback[i]
     if(wxApi)a.stop();else a.currentTime=0
     if(combat)a.volume=level*(Date.now()-lastClick<40 ? .63:1)
+    if(i>=15)shift=a
     if(rushClip)rush=a
     a.play()
    }
   }catch(e){/* Audio is optional and must never interrupt judgement. */}
  }
- return {play,unlock,stopRush,toggle(){enabled=!enabled;if(!enabled)stopRush();return enabled}}
+ return {play,unlock,stopRush,stopShift,toggle(){enabled=!enabled;if(!enabled){stopRush();stopShift()}return enabled}}
 }
 if(typeof module!=='undefined')module.exports={createSound,samples}

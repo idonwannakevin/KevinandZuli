@@ -35,7 +35,7 @@ function createBattle(chart,transport){
    if(id===2)b.shield+=4
    b.phase++;b.flash=-999;b.log=''
    if(b.phase===1){b.mode='play';transport.resume(true)}
-   else {b.mode='ready';b.until=Date.now()+beat*2}
+   else {b.mode='ready';b.started=Date.now();b.until=b.started+beat*2;b.pulses=0}
   }
   return true
  }

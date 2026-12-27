@@ -94,7 +94,9 @@ function challenge(sync,transport){
 function battleTap(x,y){
  if(!battle||battle.b.mode!=='pick')return false
  if(y>=553&&y<=612&&x>=90&&x<=270)return 'quit'
- return battle.tap(x,y)
+ const handled=battle.tap(x,y)
+ if(battle.b.mode==='ready'&&sound)sound.play(battle.b.phase===3?'ROAR':'DEPLOY')
+ return handled
 }
 let hunt=null
 function treasure(){
@@ -153,6 +155,24 @@ const nativeMotor=typeof wx!=='undefined'&&typeof wx.vibrateShort==='function'
 const webMotor=typeof navigator!=='undefined'&&typeof navigator.vibrate==='function'
 let vibration=true,lastBuzz=-Infinity,lastWall=-Infinity,previousPerfect=-Infinity,chain=0
 try{vibration=storage.get(motorKey)!=='off'}catch(e){}
+// These cues use the count-in clock. Music time stays frozen during upgrades.
+function shiftPulse(){
+ const b=battle.b,now=Date.now(),age=now-b.started
+ if(now>=b.until-200){
+  if(sound&&sound.stopShift&&now>=b.until-125)sound.stopShift()
+  return
+ }
+ const rage=b.phase===3
+ const at=rage?245:b.pulses===0?170:415
+ if(b.pulses>=(rage?1:2)||age<at)return
+ b.pulses++
+ if(!vibration||finished||age-at>95||now-lastWall<165)return
+ try{
+  if(nativeMotor)wx.vibrateShort({type:rage?'heavy':b.pulses===1?'light':'medium',fail:()=>{}})
+  else if(webMotor)navigator.vibrate(rage?44:b.pulses===1?10:17)
+  lastWall=now
+ }catch(e){}
+}
 function combatFeedback(kind,t){
  if(sound)sound.play(kind)
  const impact=kind==='IMPACT'||kind==='SHATTER'
@@ -252,6 +272,7 @@ for(const beat of [first,second]){
 }
 let cueIndex=0
 function clearRush(){
+ if(sound&&sound.stopShift)sound.stopShift()
  cueIndex=0
  if(sound&&sound.stopRush)sound.stopRush()
 }
@@ -262,6 +283,7 @@ function reset(a,sync){
  errors.length=0;trace.count=trace.best=trace.complete=0;trace.at=-Infinity;trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;parcels.length=0;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
  if(hunt)return advanceHunt(t)
+ if(battle&&!finished&&battle.b.mode==='ready')shiftPulse()
  if(battle&&!finished)battle.feedback(t,combatFeedback)
  if(battle&&battle.hold(t)){
   if(battle.b.mode==='pick')touch=null
@@ -368,6 +390,15 @@ function draw(t,live){
  const push=smooth(dropMs/42)*(1-smooth((dropMs-42)/188))
  const zoom=urban?1+(cityFX ? .024*push+.007*intensity*envelope:0):1+(camera ? .016*push:0)+(camera&&accent>0?outro*envelope*(bar<1?1:.76)*(.011+.019*intensity):0)
  c.save()
+ // Shake only the world layer. The boss, chart, guide and cat stay in screen space.
+ if(live&&battle&&battle.b.mode==='ready'&&battle.b.phase===3&&(urban?cityFX:camera)){
+  const ms=Date.now()-battle.b.started
+  const env=smooth((ms-175)/70)*(1-smooth((ms-245)/385))
+  if(env>0){
+   const dx=1.6*env*Math.cos((ms-245)*.066),dy=.94*env*Math.sin((ms-245)*.091)
+   c.translate(180+dx,320+dy);c.scale(1+.011*env,1+.011*env);c.translate(-180,-320)
+  }
+ }
  if(zoom!==1){
   c.translate(180,300);c.scale(zoom,zoom);c.translate(-180,-300)
  }
