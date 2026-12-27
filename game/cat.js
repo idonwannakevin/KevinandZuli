@@ -13,6 +13,7 @@ function createCat(image){
  c.save();c.translate(x+p.x*scale,y);c.scale(scale,scale)
  c.fillStyle='#68538d55';c.beginPath();c.ellipse(0,0,30+p.y*.25,6,0,0,7);c.fill()
  c.imageSmoothingEnabled=false
+ if(p.row===3||p.row===4){for(let i=2;i>=1;i--){c.globalAlpha=.15*(3-i);c.drawImage(image,128*p.frame,128*p.row,128,128,-64-Math.round(p.x*i*.33),-106,128,128)}c.globalAlpha=1}
  c.drawImage(image,128*p.frame,128*p.row,128,128,-64,Math.round(p.y)-106,128,128)
  c.restore()
  }
