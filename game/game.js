@@ -32,8 +32,18 @@ wx.onTouchStart(e=>{if(!ready||e.touches.length!==1)return
  sound.unlock()
  let [x,y]=point(e)
  if(sync.active()){sync.pointer(x,y);return}
+ if(live){
+  const action=s.battleTap(x,y)
+  if(action==='quit'){audio.stop();finish()}
+  if(action)return
+ }
  if(!live&&s.menu(x,y,time()))return
- if(!live&&s.canStart(time())&&y>=437&&y<=482&&x>=183&&x<=348){
+ if(!live&&s.canStart(time())&&x>=108&&x<=233&&y>=437&&y<=482){
+  audio.stop();sync.reset()
+  s.challenge(sync,{pause:()=>audio.pause(),resume:first=>{sync.reset();if(first)audio.seek(0);audio.play()}})
+  live=true;return
+ }
+ if(!live&&s.canStart(time())&&y>=437&&y<=482&&x>=234&&x<=352){
   s.treasure();sync.reset();audio.seek(0);audio.play();live=true;return
  }
  if(!live&&s.canStart(time())&&y>=175&&y<=225&&x>=16&&x<=344){
@@ -63,7 +73,7 @@ function finish(){sync.cancel();live=false;s.reset(false)}
 audio.onEnded(()=>{if(live){live=false;s.finish()}});audio.onError(finish);wx.onHide(()=>{audio.stop();finish()})
 img.onload=()=>{ready=true;function frame(){
  if(sync.active()){sync.draw();requestAnimationFrame(frame);return}
- let t=time();if(live){s.update(t);if(s.huntOver(t)){live=false;audio.stop();s.finish()}}s.draw(t,live)
+ let t=time();if(live){s.update(t);if(s.defeated()||s.huntOver(t)){live=false;audio.stop();s.finish()}}s.draw(t,live)
  if(!live&&s.idle(t)){const c=canvas.getContext('2d');c.fillStyle='#254054';c.fillRect(124,133,112,28);c.fillStyle='white';c.font='bold 14px sans-serif';c.textAlign='center';c.fillText(enabled?'音效 · 开':'音效 · 关',180,152)}
  requestAnimationFrame(frame)
 }frame()}

@@ -85,6 +85,17 @@ function award(direction,g,stamp){
 }
 // A short steering game. Each three-wave set offers the same two items
 // in different lanes, so the player can plan a triple or take a double.
+let battle=null
+function challenge(sync,transport){
+ reset(false,sync)
+ const makeBoss=typeof module!=='undefined'?require('./boss.js'):createBattle
+ battle=makeBoss(chart,transport)
+}
+function battleTap(x,y){
+ if(!battle||battle.b.mode!=='pick')return false
+ if(y>=553&&y<=612&&x>=90&&x<=270)return 'quit'
+ return battle.tap(x,y)
+}
 let hunt=null
 function treasure(){
  reset(false)
@@ -128,7 +139,7 @@ function finish(){
  if(finished)return
  finished=true
  clearRush()
- update(Infinity)
+ if(!battle)update(Infinity)
  learnRun()
  if(!auto){
   try{const counts=readBag(true).map((n,i)=>n+run.items[i])
@@ -172,14 +183,14 @@ let camera=true
 try{camera=storage.get(cameraKey)!=='off'}catch(e){}
 function menu(x,y,t){
  if(panel){
-  if(y>=416&&y<=487){panel='';touch=null;hunt=null}
+  if(y>=416&&y<=487){panel='';touch=null;hunt=null;battle=null}
   return true
  }
  if(previewEnd>t){
   if(y>595&&x>110&&x<250){previewEnd=-1;return true}
   return false
  }
- if(y>=437&&y<=482&&x>=15&&x<=175){
+ if(y>=437&&y<=482&&x>=10&&x<=104){
   urban=!urban
   try{storage.set(mapKey,urban?'city':'cloud')}catch(e){}
   touch=null;return true
@@ -211,7 +222,9 @@ function menu(x,y,t){
  }
  return false
 }
-function trigger(name,t,g='',offset=0){delta=auto||!g||name==='MISS'?null:Math.round(offset);const next=chart.notes[index+1]
+function trigger(name,t,g='',offset=0){
+ if(battle&&g&&!finished)battle.resolve(index,g,t)
+ delta=auto||!g||name==='MISS'?null:Math.round(offset);const next=chart.notes[index+1]
  if(name!=='MISS'||!g)cat.play(name,t,g&&next?Math.max(180,next.time-t):Infinity)
  hit=names.indexOf(name);last=t;grade=g;if(!urban)pickup.add(t,hit,g,notes&&notes.effect,offset)
  else if(cityFX&&rules[g]){
@@ -232,12 +245,16 @@ function clearRush(){
  if(sound&&sound.stopRush)sound.stopRush()
 }
 function reset(a,sync){
- hunt=null;calibration=sync||null
+ battle=null;hunt=null;calibration=sync||null
  bias=calibration&&!a?calibration.profile():[0,0]
  batches=[[],[]];learned=false;report='';stray=false
  errors.length=0;trace.count=trace.best=trace.complete=0;trace.at=-Infinity;trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;parcels.length=0;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
  if(hunt)return advanceHunt(t)
+ if(battle&&battle.hold(t)){
+  if(battle.b.mode==='pick')touch=null
+  return
+ }
  while(!finished&&cueIndex<cues.length&&t>=cues[cueIndex][0]){
   const [stamp,name]=cues[cueIndex++],late=t-stamp
   if(name==='WIND'&&late<80)buzz(t,true)
@@ -260,10 +277,11 @@ function input(dir,t,live,finger=false){
   if(dir==='LEFT'||dir==='RIGHT')steer(180+100*(hunt.lane-1+(dir==='LEFT'?-1:1)),t)
   return
  }
- if(panel)return
+ if(panel||battle&&battle.b.mode!=='play')return
  if(!live)return trigger(dir,t)
  if(auto)return
  update(t)
+ if(battle&&battle.b.mode!=='play')return
  const n=chart.notes[index];if(!n)return
  const kind=turnHeld()?1:0
  const residual=t-n.time-(finger?bias[kind]:0)
@@ -294,6 +312,7 @@ function move(x,y,t,live){
  if(hit)input(hit.dir,hit.at,live,true)
 }
 function draw(t,live){
+ if(live&&battle&&battle.b.mode!=='play')t=battle.b.at
  t=Math.max(0,t)
  c.setTransform(canvas.width/360,0,0,canvas.height/640,0,0)
  function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
@@ -640,7 +659,7 @@ function draw(t,live){
   if(urban){text(str,x,y+1,size,'#0e2031');text(str,x,y,size,color==='#fff5b4'||color==='#fff19a'?'#ff8fd4':'#e2f6ff');return}
   c.font='900 '+size+'px sans-serif';c.textAlign='center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#463877';c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
  }
- banner(hunt&&panel?'星轨寻宝':power?'✦ 星光共鸣 ✦':hard?'霓虹跃迁 · 困难':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
+ if(!battle||!live)banner(battle?'夜翼挑战':hunt&&panel?'星轨寻宝':power?'✦ 星光共鸣 ✦':hard?'霓虹跃迁 · 困难':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
  function box(x,y,w,h,fill,border='#fff3cf'){
   if(urban){
    const active=fill==='#a53766'||fill==='#834986'||fill==='#90508c'
@@ -700,7 +719,10 @@ function draw(t,live){
   for(let l=0;l<3;l++)banner(['左','中','右'][l],80+100*l,622,16,h.lane===l?'#fff19a':'#fff')
   return
  }
- if(urban&&(live||power)){
+ if(battle&&live){
+  if(battle.b.mode==='pick'){battle.overlay(c,box,text,rect);return}
+  battle.hud(c,t,box,text,rect)
+ }else if(urban&&(live||power)){
   box(29,55,302,55,'#15293d')
   text(live?(auto?'演示  ':'')+'背包  '+run.total:'共鸣预览',90,77,13,'#dcfcff')
   text(live?run.score+' 分':'双倍得分',253,77,14,'#dcfcff')
@@ -748,10 +770,12 @@ function draw(t,live){
   banner('节奏校准',180,105,14)
  }
  if(!live&&!panel&&!power){
-  box(16,440,156,38,'#514080')
-  banner(urban?'‹ 夜航 07 ›':'‹ 云端 ›',94,464,15)
-  box(186,440,158,38,'#a53766')
-  banner('星轨寻宝 · 开始',265,464,15,'#fff19a')
+  box(10,440,94,38,'#514080')
+  banner(urban?'‹ 夜航 07 ›':'‹ 云端 ›',57,464,13)
+  box(111,440,119,38,'#a53766')
+  banner('夜翼 Boss 战',170,464,14,'#fff19a')
+  box(237,440,113,38,'#514080')
+  banner('星轨寻宝',293,464,14)
  }
  const lineY=422
  if(urban){
@@ -887,6 +911,9 @@ function draw(t,live){
  const tier=r=>r===0?1:r===1 ? .79 : r===2 ? (urban ? .68 : .62) : (urban ? .58 : .49)
  const opacity=links[index]&&links[i]&&links[i].start===links[index].start&&rank===1 ? .93:tier(rank+1)+(tier(rank)-tier(rank+1))*handoff
  c.globalAlpha=opacity*smooth(u/.12)*(rank===0?1-.68*overdue:rank===1?1+.1*overdue:1)
+ if(battle&&battle.b.hp&&battle.marked[i]){
+  spark(238,y,12,'#462d5e');spark(238,y,8,'#ffde84')
+ }
  if(notes)notes.draw(c,id,180,y,size,urban?cityTones[id]:tones[id],focus,urban&&live&&!cityFX)
  c.globalAlpha=1
  }
@@ -1200,11 +1227,12 @@ function draw(t,live){
   banner('结束预览',180,623,14)
  }
  if(!power)banner(pose.rig>.5&&pose.row===0?"冲刺":label[pose.row],180,622,14)
+ if(battle&&live&&battle.b.mode==='ready')battle.overlay(c,box,text,rect)
  if(panel){
   const result=panel==='result',counts=result?run.items:bag
   rect(0,0,360,640,'#20164499')
   box(20,146,320,342,'#443675','#ffe8a1')
-  banner(result?(auto?'演示结束':'本局收获'):'我的背包',180,188,24,'#ffec92')
+  banner(result?(battle?(!battle.b.hp?'夜翼已击破':!battle.b.shield?'护盾耗尽':'夜翼逃走了'):auto?'演示结束':'本局收获'):'我的背包',180,188,24,'#ffec92')
   banner((result&&hunt?'寻宝 · ':result&&hard?'困难 · ':'')+(notes?notes.title:'')+'  ·  共 '+counts.reduce((a,b)=>a+b,0)+' 件',180,216,14)
   for(let i=0;i<4;i++){
    const x=72+i*72
@@ -1214,7 +1242,7 @@ function draw(t,live){
   }
   if(result){
    banner(run.score+' 分'+(hunt?'  ·  开启 '+hunt.sets+' 个宝箱':hard?'   ·   连滑完成 '+trace.complete+' 组':''),180,355,hard?17:23,'#ffef9e')
-   banner(hunt?'同款三连奖励已计入收获':'星光共鸣 '+run.bursts+' 次   ·   额外 +'+run.bonus+' 分',180,381,14)
+   banner(battle?'剩余敌血 '+battle.b.hp+'  ·  反击 '+battle.b.shots+' 次  ·  护盾 '+battle.b.shield:hunt?'同款三连奖励已计入收获':'星光共鸣 '+run.bursts+' 次   ·   额外 +'+run.bonus+' 分',180,381,14)
    if(!auto&&errors.length){
     box(20,484,320,64,'#443675','#ffe8a1')
     banner(precision(),180,509,14)
@@ -1231,7 +1259,7 @@ function draw(t,live){
  }
 
 }
-return {treasure,huntOver:t=>!!hunt&&t>=32*beatMs,learnRun,precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
+return {challenge,battleTap,battleState:()=>battle&&battle.b,defeated:()=>battle&&!battle.b.shield,treasure,huntOver:t=>!!hunt&&t>=32*beatMs,learnRun,precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
 }
 if(typeof module!=='undefined')module.exports=scene
 
