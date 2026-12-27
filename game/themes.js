@@ -1,8 +1,8 @@
 // One horizontal atlas per theme. Equal cells ordered UP, DOWN, LEFT, RIGHT.
 function createNotes(createImage, map){
  const themes=[
-  {id:'sweets',title:'云端甜点',file:'sweets.png'},
-  {id:'fruit',title:'缤纷果园',file:'fruit.png'}
+  {id:'sweets',title:'云端甜点',file:'sweets.png',effect:'sugar'},
+  {id:'fruit',title:'缤纷果园',file:'fruit.png',effect:'juice'}
  ]
  const cache={}
  let selected=Math.max(0,themes.findIndex(v=>v.id===map.noteTheme))
@@ -44,6 +44,6 @@ function createNotes(createImage, map){
   c.closePath();c.fillStyle=ink;c.fill()
   c.restore()
  }
- return {draw,next,get title(){return themes[selected].title},get id(){return themes[selected].id}}
+ return {draw,next,get effect(){return themes[selected].effect},get title(){return themes[selected].title},get id(){return themes[selected].id}}
 }
 if(typeof module!=='undefined')module.exports=createNotes

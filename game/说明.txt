@@ -45,3 +45,7 @@ const cat = require('./cat.js')(image)
 地图默认主题由谱面顶层 noteTheme 指定，sweets 为云端甜点，fruit 为缤纷果园。浏览器使用 normal.json，微信使用 chart.js，更新谱面后在项目目录运行下行命令同步。
 node -e "const fs=require('fs');fs.writeFileSync('chart.js','module.exports='+fs.readFileSync('normal.json','utf8'))"
 增加主题时，准备透明 PNG 横排四等格，推荐 384×128，每格 96×128，图案居中，格内留白。顺序依次是上、下、左、右。无需画箭头和压线横条。将 PNG 放入项目目录，在 themes.js 的 themes 数组中追加一项，例如 {id:'ocean',title:'海底世界',file:'ocean.png'}，再将目标地图的 noteTheme 设为 ocean。无需修改 notes 数组或判定。缺图时仍显示箭头与横条。
+
+第 7 版 · 收集特效
+themes.js 中 effect 设为 sugar（星糖和彩糖）或 juice（果汁和果肉）。GOOD、GREAT、PERFECT、PERFECT+ 分别生成 3、5、8、12 颗收集粒子。失误不触发。自由练习可用浏览器 PERFECT / PERFECT+ 按钮预览。收集是视觉反馈，不写入物品库存。
+scene.js 的 anchors 记录 cat.png 的 48 个星星位置，单位为单帧左上角起算的像素坐标。换角色图时可同步修改。

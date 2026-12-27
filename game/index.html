@@ -4,9 +4,9 @@
 <nav><button data-d=LEFT>← 左闪</button><button data-d=UP>↑ 跳跃</button><button data-d=DOWN>↓ 滑铲</button><button data-d=RIGHT>→ 右闪</button><button data-d=MISS>失误</button></nav>
 <nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip">下载源码</a></nav>
 <nav><button onclick="previewHit(false)">PERFECT</button><button onclick="previewHit(true)">PERFECT+</button><button onclick="this.textContent=sound.toggle()?'打击音 · 开':'打击音 · 关'">打击音 · 开</button></nav>
-<p id=tip>点判定名试效果，自动演示交替展示两档。手动试拍时，箭头底边压线就滑。</p>
+<p id=tip>轻点主题卡切换甜点或水果，再点 PERFECT+ 预览收集效果。</p>
 <small>happy tune · syncopika · CC BY 3.0 · <a href="说明.txt">署名与说明</a></small></main>
-<script src=themes.js?v=6></script><script src=sound.js?v=6></script><script src=cat.js?v=6></script><script src=scene.js?v=6></script><script>
+<script src=themes.js?v=7></script><script src=sound.js?v=7></script><script src=cat.js?v=7></script><script src=scene.js?v=7></script><script>
 const cv=document.querySelector('canvas'),img=new Image(),music=new Audio('happy.mp3')
 const bg=new Image();bg.src='sky.png'
 const sound=createSound()
@@ -23,7 +23,7 @@ function start(auto){if(!s)return;music.currentTime=0;s.reset(auto);live=true;mu
 function stopDemo(){music.pause();live=false;s.reset(false)}
 music.onended=stopDemo
 function frame(){const t=time();if(live)s.update(t);s.draw(t,live);requestAnimationFrame(frame)}
-img.onload=async()=>{const map=await(await fetch('normal.json')).json();notes=createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img),bg,sound,notes);frame()};img.src='cat.png?v=6'
+img.onload=async()=>{const map=await(await fetch('normal.json')).json();notes=createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img),bg,sound,notes);frame()};img.src='cat.png?v=7'
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(b.dataset.d==='MISS'&&live)stopDemo();s?.input(b.dataset.d,time(),live)})
 onkeydown=e=>{if(!e.repeat&&e.key.startsWith('Arrow')){e.preventDefault();s?.input(e.key.slice(5).toUpperCase(),time(),live)}}
 cv.onpointerdown=e=>{
