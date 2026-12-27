@@ -35,6 +35,7 @@ function award(direction,g,stamp){
 function finish(){
  if(finished)return
  finished=true
+ clearRush()
  update(Infinity)
  if(!auto){
   try{const counts=readBag(true).map((n,i)=>n+run.items[i])
@@ -69,8 +70,24 @@ function menu(x,y,t){
  return false
 }
 function trigger(name,t,g='',offset=0){delta=auto||!g||name==='MISS'?null:Math.round(offset);cat.play(name,t);hit=names.indexOf(name);last=t;grade=g;pickup.add(t,hit,g,notes&&notes.effect,offset);if(sound&&g)sound.play(g)}
-function reset(a){run=blank();panel="";finished=false;previewEnd=-1;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
+// Use the visual drop markers and the same calibrated transport as the notes.
+const neon=chart.audio==='neon.mp3'
+const first=neon?32:16,second=neon?96:80
+const cues=[]
+for(const beat of [first,second]){
+ cues.push([(beat-1)*beatMs,neon?'RISE128':'RISE110'],[beat*beatMs,'WIND'])
+}
+let cueIndex=0
+function clearRush(){
+ cueIndex=0
+ if(sound&&sound.stopRush)sound.stopRush()
+}
+function reset(a){clearRush();run=blank();panel="";finished=false;previewEnd=-1;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
+ while(!finished&&cueIndex<cues.length&&t>=cues[cueIndex][0]){
+  const [stamp,name]=cues[cueIndex++],late=t-stamp
+  if(sound&&late<(name==='WIND'?70:90))sound.play(name,late)
+ }
  while(index<chart.notes.length){
  const n=chart.notes[index]
  if(t<n.time+(auto?0:windowMs+1+(touch&&touch.pending&&t-touch.t<60?55:0)))break
@@ -119,8 +136,6 @@ function draw(t,live){
  const phase=beat%1,bar=beat%4
  const kick=Math.exp(-phase*6)*(bar<1?1:.76)
  const phrase=(start,end)=>smooth((beat-start+4)/4)*smooth((end-beat)/1.5)
- const neon=chart.audio==='neon.mp3'
- const first=neon?32:16,second=neon?96:80
  const lead=neon?.85:.78,finale=neon?1:.94
  const intensity=live?Math.max(lead*phrase(first,first+32),finale*phrase(second,second+32)):0
  // Integrate the speed envelope so the scenery never jumps or reverses on release.

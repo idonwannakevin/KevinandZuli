@@ -5,7 +5,7 @@ canvas.width=720;canvas.height=1280
 let s,sync,slot=0
 const bg=wx.createImage();bg.src='day.jpg'
 const night=wx.createImage();night.src='night.jpg'
-const sound=require('./sound.js').createSound(wx)
+const sound=require('./sound.js').createSound(wx,audio)
 let enabled=true
 const notes=require('./themes.js')(()=>wx.createImage(),songs[0])
 function select(i){
@@ -45,7 +45,7 @@ audio.onEnded(()=>{if(live){live=false;s.finish()}});audio.onError(finish);wx.on
 img.onload=()=>{ready=true;function frame(){
  if(sync.active()){sync.draw();requestAnimationFrame(frame);return}
  let t=time();if(live)s.update(t);s.draw(t,live)
- if(!live&&s.idle(t)){const c=canvas.getContext('2d');c.fillStyle='#514080';c.fillRect(124,133,112,28);c.fillStyle='white';c.font='bold 14px sans-serif';c.textAlign='center';c.fillText(enabled?'打击音 · 开':'打击音 · 关',180,152)}
+ if(!live&&s.idle(t)){const c=canvas.getContext('2d');c.fillStyle='#514080';c.fillRect(124,133,112,28);c.fillStyle='white';c.font='bold 14px sans-serif';c.textAlign='center';c.fillText(enabled?'音效 · 开':'音效 · 关',180,152)}
  requestAnimationFrame(frame)
 }frame()}
 img.src='cat.png'
