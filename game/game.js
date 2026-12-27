@@ -1,4 +1,4 @@
-const make=require('./cat.js'),scene=require('./scene.js'),songs=[require('./neon.js'),require('./chart.js')]
+const make=require('./cat.js'),scene=require('./scene.js'),songs=[require('./neon.js'),require('./chart.js'),require('./hard.js')]
 const canvas=wx.createCanvas(),img=wx.createImage(),audio=wx.createInnerAudioContext()
 const info=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync()
 canvas.width=720;canvas.height=1280
@@ -17,22 +17,29 @@ sync=require('./timing.js').timing(canvas,()=>audio.currentTime*1000,()=>Date.no
 }
 let live=false,ready=false
 const practiceStart=Date.now()
-select(0)
+select(2)
 function time(){return live?sync.time():Date.now()-practiceStart}
 function point(e){let p=e.touches[0];return [360*p.clientX/info.windowWidth,640*p.clientY/info.windowHeight]}
-wx.onTouchStart(e=>{if(!ready)return
+wx.onTouchStart(e=>{if(!ready||e.touches.length!==1)return
  sound.unlock()
  let [x,y]=point(e)
  if(sync.active()){sync.pointer(x,y);return}
  if(!live&&s.menu(x,y,time()))return
- if(!live&&s.canStart(time())&&y>=175&&y<=225&&x>40&&x<320){select(1-slot);return}
+ if(!live&&s.canStart(time())&&y>=175&&y<=225&&x>=16&&x<=344){
+  if(x<=218)select(slot===1?2:1)
+  else if(x>=224&&slot!==1)select(slot===2?0:2)
+  return
+ }
  if(!live&&s.canStart(time())&&y>=235&&y<=346&&x>=17&&x<=343){notes.next();return}
  if(!live&&s.idle(time())&&y>130&&y<171&&x>109&&x<251){enabled=sound.toggle();return}
  if(!live&&s.idle(time())&&y>79&&y<121&&x>=129&&x<=231){sync.open();return}
  if(!live&&y>=80&&y<125&&s.canStart(time())){s.reset(x<180);sync.reset();audio.seek(0);audio.play();live=true;return}
  s.down(x,y,time())
 })
-wx.onTouchMove(e=>{if(sync.active())return sync.move(...point(e));if(ready)s.move(...point(e),time(),live)})
+function releaseFinger(){if(ready){s.release();sync.release()}}
+wx.onTouchEnd(releaseFinger)
+wx.onTouchCancel(releaseFinger)
+wx.onTouchMove(e=>{if(e.touches.length!==1)return;if(sync.active())return sync.move(...point(e));if(ready)s.move(...point(e),time(),live)})
 function finish(){sync.cancel();live=false;s.reset(false)}
 audio.onEnded(()=>{if(live){live=false;s.finish()}});audio.onError(finish);wx.onHide(()=>{audio.stop();finish()})
 img.onload=()=>{ready=true;function frame(){

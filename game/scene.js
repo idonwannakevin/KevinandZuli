@@ -1,8 +1,9 @@
-const swipeStamp=typeof module!=='undefined'?require('./timing.js').gestureTime:gestureTime
+const swipeTools=typeof module!=='undefined'?require('./timing.js'):{startSwipe,trackSwipe}
 function scene(canvas,img,chart,cat,bg,sound,notes,storage,night){
 const c=canvas.getContext('2d'),names=['RUN','UP','DOWN','LEFT','RIGHT','MISS'],label=['奔跑','跳跃','滑铲','左闪','右闪','失误'],colors=['#fff','#ffcf55','#55e5fc','#bf9aff','#ff95b4','#fff']
 let delta=null,hit=0,last=-999,index=0,auto=true,grade='',touch=null
 const pickup=collectionEffects(c)
+const hard=chart.difficulty==='hard',windowMs=(chart.windowsMs||[])[3]||180
 const beatMs=60000/(chart.bpm||110), duration=16*beatMs
 const rules={'PERFECT+':[1000,12],PERFECT:[950,10],GREAT:[750,8],GOOD:[500,5]}
 const blank=()=>({items:[0,0,0,0],score:0,energy:0,end:-1,bursts:0,bonus:0,total:0})
@@ -63,7 +64,7 @@ function reset(a){run=blank();panel="";finished=false;previewEnd=-1;pickup.clear
 function update(t){
  while(index<chart.notes.length){
  const n=chart.notes[index]
- if(t<n.time+(auto?0:181+(touch&&t-touch.t<60?55:0)))break
+ if(t<n.time+(auto?0:windowMs+1+(touch&&touch.pending&&t-touch.t<60?55:0)))break
  if(auto)award(n.direction,index%2?'PERFECT+':'PERFECT',n.time)
  trigger(auto?n.direction:'MISS',auto?n.time:t,auto?(index%2?'PERFECT+':'PERFECT'):'MISS');index++
  }
@@ -73,7 +74,7 @@ function input(dir,t,live){
  if(!live)return trigger(dir,t)
  if(auto)return
  update(t)
- const n=chart.notes[index];if(!n||Math.abs(n.time-t)>180)return
+ const n=chart.notes[index];if(!n||Math.abs(n.time-t)>windowMs)return
  index++
  const error=Math.abs(n.time-t)
  const ok=n.direction===dir
@@ -81,11 +82,13 @@ function input(dir,t,live){
  if(ok)award(dir,g,n.time)
  trigger(ok?dir:'MISS',t,g,t-n.time)
 }
-function down(x,y,t){touch={x,y,t}}
-function move(x,y,t,live){if(!touch)return
- const dx=x-touch.x,dy=y-touch.y;const dist=Math.max(Math.abs(dx),Math.abs(dy));if(dist<12)return
- t=swipeStamp(touch,t,dist)
- touch=null;input(Math.abs(dx)>Math.abs(dy)?dx>0?'RIGHT':'LEFT':dy>0?'DOWN':'UP',t,live)}
+function down(x,y,t){touch=swipeTools.startSwipe(x,y,t)}
+function release(){touch=null}
+function move(x,y,t,live){
+ if(!touch)return
+ const hit=swipeTools.trackSwipe(touch,x,y,t)
+ if(hit)input(hit.dir,hit.at,live)
+}
 function draw(t,live){
  t=Math.max(0,t)
  c.setTransform(canvas.width/360,0,0,canvas.height/640,0,0)
@@ -168,7 +171,7 @@ function draw(t,live){
  function banner(str,x,y,size,color='#fff'){
   c.font='900 '+size+'px sans-serif';c.textAlign='center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#463877';c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
  }
- banner(power?'✦ 星光共鸣 ✦':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
+ banner(power?'✦ 星光共鸣 ✦':hard?'霓虹跃迁 · 困难':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
  function box(x,y,w,h,fill,border='#fff3cf'){
   rect(x+4,y,w-8,h,border);rect(x,y+4,w,h-8,border)
   rect(x+5,y+2,w-10,h-4,fill);rect(x+2,y+5,w-4,h-10,fill)
@@ -188,9 +191,10 @@ function draw(t,live){
   if(live){rect(44,113,272,3,'#443171');rect(44,113,272*index/chart.notes.length,3,'#fff5c2')}
  }
  if(!live&&!panel&&!power){
-  box(47,179,266,42,'#514080')
-  banner('‹   切歌   ·   '+(chart.bpm===128?'霓虹跃迁':'晴空小步')+'   '+chart.bpm+' BPM   ›',180,205,15,'#fff6b8')
-
+  box(16,179,202,42,'#514080')
+  banner('切歌  ·  '+(chart.bpm===128?'霓虹跃迁':'晴空小步')+'  '+chart.bpm,117,205,15,'#fff6b8')
+  box(224,179,120,42,hard?'#a53766':'#514080')
+  banner(chart.bpm===128?(hard?'困难  144  ⇄':'普通  89  ⇄'):'普通  74',284,205,15,'#fff5b4')
   box(27,355,146,38,'#564080')
   box(187,355,146,38,'#834986')
   banner('我的背包',100,380,15)
@@ -198,9 +202,6 @@ function draw(t,live){
  }
  if(!live&&!power&&!panel){banner('云团  ·  动作练习',180,73,12);rect(43,85,84,28,'#51408099');rect(233,85,84,28,'#51408099');banner('自动演示',85,106,14);banner('手动试拍',275,106,14)}
  if(!live&&!panel&&!power){
-  box(47,179,266,42,'#514080')
-  banner('‹   切歌   ·   '+(chart.bpm===128?'霓虹跃迁':'晴空小步')+'   '+chart.bpm+' BPM   ›',180,205,15,'#fff6b8')
-
   box(129,84,102,31,'#643e87')
   banner('节奏校准',180,105,14)
  }
@@ -211,7 +212,7 @@ function draw(t,live){
  if(live){
   const next=chart.notes[index]
   if(next){
-   const q=(next.time-t)/beatMs
+   const q=(next.time-t)/(hard&&index>0?Math.min(beatMs,next.time-chart.notes[index-1].time):beatMs)
    if(q>=0&&q<1){
     const tint=colors[names.indexOf(next.direction)]
     for(const side of [-1,1]){
@@ -225,8 +226,8 @@ function draw(t,live){
  }
  if(live)for(let i=chart.notes.length-1;i>=index;i--){
  const n=chart.notes[i],u=1-(n.time-t)/(chart.previewMs||2000);if(u<0)continue
- const y=422+238*(u-1)+4*(.48+.52*u),w=26+u*54,id=names.indexOf(n.direction)
- if(notes)notes.draw(c,id,180,y,.48+.52*u,colors[id])
+ const size=hard?.46+.42*u:.48+.52*u,y=422+238*(u-1)+4*size,id=names.indexOf(n.direction)
+ if(notes)notes.draw(c,id,180,y,size,colors[id])
  }
  if(!live&&notes&&!power){
   rect(17,235,326,111,'#45336bf0')
@@ -345,7 +346,7 @@ function draw(t,live){
   rect(0,0,360,640,'#20164499')
   box(20,146,320,342,'#443675','#ffe8a1')
   banner(result?(auto?'演示结束':'本局收获'):'我的背包',180,188,24,'#ffec92')
-  banner((notes?notes.title:'')+'  ·  共 '+counts.reduce((a,b)=>a+b,0)+' 件',180,216,14)
+  banner((result&&hard?'困难 · ':'')+(notes?notes.title:'')+'  ·  共 '+counts.reduce((a,b)=>a+b,0)+' 件',180,216,14)
   for(let i=0;i<4;i++){
    const x=72+i*72
    box(x-31,235,62,85,'#645694','#a398d4')
@@ -366,7 +367,7 @@ function draw(t,live){
  }
 
 }
-return {finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,draw,reset,update}
+return {finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
 }
 if(typeof module!=='undefined')module.exports=scene
 

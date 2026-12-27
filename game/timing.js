@@ -24,7 +24,7 @@ function timing(canvas,read,now,bpm,storage,play,stop){
  function pointer(x,y){
   if(mode==='listen'){
    if(y>=525&&y<=593){cancel();return}
-   finger={x,y,t:raw()};return
+   finger=startSwipe(x,y,raw());return
   }
   if(mode==='ready'){
    if(y>=326&&y<389){save(offset+(x<120?-10:x>240?10:-offset));return}
@@ -42,10 +42,9 @@ function timing(canvas,read,now,bpm,storage,play,stop){
  }
  function move(x,y){
   if(!finger||mode!=='listen')return
-  const dist=Math.max(Math.abs(x-finger.x),Math.abs(y-finger.y))
-  if(dist<12)return
-  const t=raw(),at=gestureTime(finger,t,dist)
-  finger=null
+  const hit=trackSwipe(finger,x,y,raw())
+  if(!hit)return
+  const at=hit.at
   const i=Math.round(at/beat)
   if(i>=4&&i<16&&samples[i]===undefined)samples[i]=at-i*beat
  }
@@ -79,7 +78,7 @@ function timing(canvas,read,now,bpm,storage,play,stop){
   label('✦  节奏校准  ✦',100,24,'#ffe29a')
   if(mode==='ready'){
    label('先听 4 拍，再跟着鼓声每拍滑一下',160)
-   label('上下交替，连续 12 拍，每次滑完抬手',189,14,'#d7cffa')
+   label('上下交替，连续 12 拍，按住即可转向',189,14,'#d7cffa')
    label('当前补偿',235,14)
    label(ms(offset),278,32,'#7df6e1')
    label('正值让压线和判定一起延后',307,13)
@@ -89,7 +88,7 @@ function timing(canvas,read,now,bpm,storage,play,stop){
    if(!persist)label('存储不可用，本次会话有效',576,13)
   }else if(mode==='listen'){
    label(t<beat*3.5?'先听 4 拍':'跟着鼓声，每拍滑一下',205,21)
-   label('上下交替滑动，滑完抬手',249,15,'#e1d8ff')
+   label('上下交替滑动，无需抬手',249,15,'#e1d8ff')
    label(samples.filter(Number.isFinite).length+' / 12',332,36,'#ffe49e')
    label('按声音滑，不用看屏幕',384)
    btn('取消',55,533,250)
@@ -103,9 +102,42 @@ function timing(canvas,read,now,bpm,storage,play,stop){
   }
   c.restore()
  }
- return {reset,time:()=>raw()-offset,open(){mode='ready'},active:()=>!!mode,draw,pointer,move,cancel,offset:()=>offset}
+ return {reset,time:()=>raw()-offset,open(){mode='ready'},active:()=>!!mode,draw,pointer,move,release(){finger=null},cancel,offset:()=>offset}
 }
 function gestureTime(finger,t,d){
  return Number.isFinite(finger.t)?t-Math.min(55,Math.max(0,t-finger.t))*(1-4/d):t
 }
-if(typeof module!=='undefined')module.exports={timing,gestureTime}
+// Use local segments so a reversal never has to cross the original press.
+function startSwipe(x,y,t){
+ return {x,y,t,last:t,dir:null,px:x,py:y,pending:false}
+}
+function trackSwipe(f,x,y,t){
+ const gap=t-f.last
+ if(gap>=100){
+  f.x=f.px;f.y=f.py;f.dir=null;f.pending=false
+  f.t=t-16
+ }
+ // Ignore stationary touch noise when measuring a pause.
+ if(Math.max(Math.abs(x-f.px),Math.abs(y-f.py))>=2){
+  f.px=x;f.py=y;f.last=t
+ }
+ // Follow the leading edge, so even a short immediate reversal counts.
+ const along=f.dir==='RIGHT'?x-f.x:f.dir==='LEFT'?f.x-x:f.dir==='UP'?f.y-y:f.dir==='DOWN'?y-f.y:0
+ if(along>0&&along>=Math.max(Math.abs(x-f.x),Math.abs(y-f.y))){
+  f.x=x;f.y=y;f.t=t;f.pending=false;return
+ }
+ const dx=x-f.x,dy=y-f.y,ax=Math.abs(dx),ay=Math.abs(dy)
+ const d=Math.max(ax,ay)
+ if(d<3){f.pending=false;f.t=t;return}
+ f.pending=true
+ if(d<12)return
+ const dir=ax>ay?(dx>0?'RIGHT':'LEFT'):(dy>0?'DOWN':'UP')
+ // Require a clear dominant axis when rounding a corner.
+ const turn=dir!==f.dir&&(!f.dir||d>=1.25*Math.min(ax,ay))
+ const at=gestureTime(f,t,d)
+ f.x=x;f.y=y;f.t=t;f.pending=false
+ if(!turn)return
+ f.dir=dir
+ return {dir,at}
+}
+if(typeof module!=='undefined')module.exports={timing,gestureTime,startSwipe,trackSwipe}
