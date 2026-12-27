@@ -125,6 +125,37 @@ function draw(t,live){
   }
   c.restore()
  }
+ // Musical phrases are anchored to playback time, independent of score and resonance.
+ const phase=beat%1,bar=beat%4
+ const kick=Math.exp(-phase*6)*(bar<1?1:.76)
+ const phrase=(start,end)=>smooth((beat-start+4)/4)*smooth((end-beat)/1.5)
+ const intensity=live?(chart.audio==='neon.mp3'?
+  Math.max(.85*phrase(32,64),phrase(96,128)):
+  Math.max(.78*phrase(16,48),.94*phrase(80,112))):0
+ const outro=live?smooth((chart.durationMs-t)/1000):0
+ const accent=live?outro*(chart.audio==='neon.mp3'&&(Math.floor(beat)===31||Math.floor(beat)===95)?0:kick):0
+ if(intensity>0){
+  // Fans of light sweep the sky behind the road, clear of the arrows.
+  c.save()
+  const swing=Math.sin(beat*Math.PI/2)*.09
+  for(const side of [-1,1]){
+   const sky=c.createLinearGradient(180,176,180+side*180,300)
+   sky.addColorStop(0,'#fffada');sky.addColorStop(.58,side<0?'#64faff':'#ffb9eb');sky.addColorStop(1,'#ffffff00')
+   for(let j=0;j<4;j++){
+    const a=.06+j*.27+swing,spread=.024+accent*.062
+    c.globalAlpha=intensity*(.28+accent*.45)
+    poly([[180,176],[180+side*235,176+235*Math.tan(a-spread)],[180+side*235,176+235*Math.tan(a+spread)]],sky)
+   }
+   for(let j=0;j<8;j++){
+    const f=(beat/2+j*.125)%1
+    const x=180+side*(65+f*113),y=186+f*(100+(j*47)%180)
+    c.globalAlpha=intensity*Math.sin(f*Math.PI)
+    spark(x,y,(3+accent*5)*(1+f),j%2?'#ffdf78':'#95fcff')
+    spark(x,y,2+accent*4,'#fffef8')
+   }
+  }
+  c.restore()
+ }
  function rail(w,col){poly([[170,176],[190,176],[180+w,640],[180-w,640]],col)}
  const fade=c.createLinearGradient(0,176,0,640)
  fade.addColorStop(0,'#ffedcc');fade.addColorStop(.2,'#e9ccef');fade.addColorStop(.6,'#ab9dEA');fade.addColorStop(1,'#7875cd')
@@ -158,15 +189,47 @@ function draw(t,live){
   }
   c.restore()
  }
+ // Perspective LED housings. All lamps hit together, followed by a travelling crest.
+ if(live){
+  c.save()
+  const tones=['#62f9ff','#ff9adf','#ffe177','#9fffd8']
+  const hue=tones[Math.floor(beat/4)%4]
+  const chase=phase*(1+.18*intensity)
+  for(const side of [-1,1]){
+   c.save();c.translate(180,176);c.scale(side,1)
+   const glow=c.createLinearGradient(0,0,180,-94)
+   glow.addColorStop(0,'#ffffff00');glow.addColorStop(.08,hue);glow.addColorStop(.24,'#ffffff00')
+   c.globalAlpha=outro*(.08+.2*intensity)+accent*(.28+.3*intensity)
+   rect(0,0,180,334,glow)
+   for(let j=0;j<13;j++){
+    const u=j/13,v=(j+.78)/13
+    const y=28+298*u**1.55,b=28+298*v**1.55
+    const x=10+.512*y,z=10+.512*b,w=1.6+.015*y
+    const crest=Math.max(0,1-Math.abs(u-chase)/(.13+.08*intensity))
+    const echo=Math.max(0,1-Math.abs(u-chase+.55)/.12)*intensity
+    const light=Math.min(1,accent*1.25+outro*(crest+.7*echo))
+    const strip=(width,col)=>poly([[x-width,y],[x+width,y],[z+width,b],[z-width,b]],col)
+    c.globalAlpha=.87;strip(w+1.4,'#493980')
+    c.globalAlpha=.36+.64*light;strip(w,intensity>.5?hue:mix>.5?'#7ffbff':'#ffcb64')
+    c.globalAlpha=light;strip(w*.6,'#fffff0')
+    if(light>.25){
+     c.globalAlpha=light*(.17+.18*intensity);strip(w*2.15,hue)
+     c.globalAlpha=light
+     if(j%3===1||crest>.72)spark((x+z)/2,(y+b)/2,w*(1.15+light+intensity),'#fffdec')
+    }
+   }
+   c.restore()
+  }
+  c.restore()
+ }
  // The clouds land on the kick and spring back, independent of note density.
  if(live||power){
-  const phase=beat%1,bar=beat%4
   const downbeat=bar<1?1.35:1
-  const kick=Math.exp(-phase*7)*downbeat
+  const kick=Math.exp(-phase*7)*downbeat*(1+.32*intensity)
   const hop=Math.sin(Math.PI*phase)*Math.exp(-phase*1.6)
   const squash=kick-.28*hop
   for(const side of [-1,1]){
-   const x=180+side*(128+5*Math.sin(beat*Math.PI/4)),y=249-24*hop+4*Math.sin(beat*Math.PI/2)
+   const x=180+side*(128+(5+6*intensity)*Math.sin(beat*Math.PI/4)),y=249-(24+23*intensity)*hop+4*Math.sin(beat*Math.PI/2)
    c.save();c.translate(Math.round(x),Math.round(y))
    c.scale(side*(1+.085*squash),1-.16*squash)
    // Stepped cloud silhouette and a lavender underside.
@@ -205,7 +268,7 @@ function draw(t,live){
   rect(180-w,y,w*2,1+2*u,'#ffffff65')
   for(let side of [-1,1]){
    let x=180+side*(w+10*u)
-   spark(x,y,2+13*u,'#ffb152');spark(x,y,1+9*u,'#fffbe2')
+   if(!live){spark(x,y,2+13*u,'#ffb152');spark(x,y,1+9*u,'#fffbe2')}
    if(i%2===0)spark(180+side*w*.76,y,2+5*u,'#fff7ff91')
   }
  }
@@ -249,7 +312,7 @@ function draw(t,live){
  }
  rect(30,416,300,12,'#514080');rect(30,418,300,8,'#ef9c60');rect(30,420,300,4,'#fffedd')
  for(let x of [30,330]){
-  spark(x,422,23,'#473476');spark(x,422,19,'#ffbf47');spark(x,422,11+pulse*5,'#ffffed')
+  spark(x,422,23,'#473476');spark(x,422,19,'#ffbf47');spark(x,422,11+pulse*5+accent*4,'#ffffed')
  }
  if(live){
   const next=chart.notes[index]
