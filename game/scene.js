@@ -26,11 +26,12 @@ if(hard)for(let i=0;i<chart.notes.length;i++){
  for(let j=start;j<=i;j++)links[j]=route
 }
 const rails=(typeof module!=='undefined'?require('./rails.js'):makeRails)(chart,links)
-const hasHome=chart.audio==='full/insomnia.mp3'
+const hub=typeof module!=='undefined'?require('./hub.js').cloudHub:cloudHub
+const hasHome=chart.hub||chart.audio==='full/insomnia.mp3'
 const rescue=hasHome?(typeof module!=='undefined'?require('./rescue.js'):createRescue)(chart,storage,sound):null
 let guide=false,album=false,selected=hasHome,trip=null,keepMulti=true
 let lobby=hasHome
-const bestKey=()=> 'cloudcat.best.insomnia.'+(multi?'rails':'solo')
+const bestKey=()=> 'cloudcat.best.'+(chart.audio==='full/insomnia.mp3'&&!chart.gentle?'insomnia':chart.audio+'.'+chart.difficulty)+'.'+(multi?'rails':'solo')
 const scoreCache={}
 function best(){
  const k=bestKey()
@@ -39,29 +40,15 @@ function best(){
  }
  return scoreCache[k]
 }
-function homeAction(x,y){
+function homeAction(x,y,t=0){
  if(panel||!lobby||!hasHome)return ''
  if(album){album=rescue.choose(x,y);return 'handled'}
  if(guide){if(y>=505)guide=false;return 'handled'}
- if(y>=582){
-  if(x<86)album=true
-  else if(x<176)return selected?'tour':'auto'
-  else if(x<268)guide=true
-  else lobby=false
-  return 'handled'
- }
- if(y>=371&&y<423){
-  selected=x<130
-  if(!selected)setMulti(x<230)
-  return 'handled'
- }
- if(y>=476&&y<518&&x>=16&&x<=344){
-  if(x<180)album=true
-  else if(selected)return 'short'
-  else guide=true
-  return 'handled'
- }
- if(y>=522&&y<=578&&x>=16&&x<=344)return x<225?(selected?'rescue':'start'):'boss'
+ const action=hub.tap(x,y,t,sound)
+ if(action==='guide')guide=true
+ else if(action==='album')album=true
+ else if(action==='settings')lobby=false
+ else return action
  return 'handled'
 }
 let multi=true,modeKey='cloudcat.rails.v1'
@@ -346,7 +333,7 @@ function reset(a,sync,adventure=false){
  bias=calibration&&!a?calibration.profile():[0,0]
  batches=[[],[]];learned=false;report='';stray=false
  errors.length=0;trace.count=trace.best=trace.complete=0;trace.at=-Infinity;trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;parcels.length=0;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
-function update(t){
+function update(t,gesture=false){
  if(hunt)return advanceHunt(t)
  if(trip&&!finished&&trip.shortEnd(t))return
  if(battle&&!finished&&battle.b.mode==='ready')shiftPulse()
@@ -364,7 +351,7 @@ function update(t){
  const n=chart.notes[index]
  // Give a delayed swipe time to arrive without expiring an unadjusted key input early.
  const wait=touch?Math.max(0,bias[turnHeld()?1:0]):0
- if(t<n.time+(auto?0:windowMs+wait+1+(touch&&touch.pending&&t-touch.last<48&&t-touch.t<185?90:0)))break
+ if(t<n.time+(auto?0:windowMs+wait+1+(!gesture&&touch&&t-touch.last<45&&(touch.pending||touch.drift&&touch.drift.length>=4)?87:0)))break
  const expected=multi?rails.bot(index):n.direction
  if(auto)award(expected,index%2?'PERFECT+':'PERFECT',n.time)
  if(auto)traceHit(n.time)
@@ -382,7 +369,7 @@ function input(dir,t,live,finger=false){
  if(panel||battle&&battle.b.mode!=='play')return
  if(!live)return trigger(dir,t)
  if(auto)return
- update(t)
+ update(t,true)
  if(battle&&battle.b.mode!=='play')return
  const n=chart.notes[index];if(!n)return
  const kind=turnHeld()?1:0
@@ -420,6 +407,13 @@ function draw(t,live){
  function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
  function text(s,x,y,z,col='#393362'){c.fillStyle=col;c.font='bold '+z+'px sans-serif';c.textAlign='center';c.fillText(s,x,y)}
  c.imageSmoothingEnabled=true
+ if(hasHome&&lobby&&!live&&!panel){
+  if(cat.track)cat.track(null)
+  if(album){rescue.album(c,{rect,box,text});return}
+  if(!guide){hub.draw(c,t,{quiet:urban?!cityFX:!camera,rescue});return}
+  rails.home(c,t,{urban,cat,notes,multi,selected,rescue,guide,quiet:urban?!cityFX:!camera,best:best(),text})
+  return
+ }
  const beat=Math.max(0,t-origin)/beatMs, pulse=1-beat%1
  function poly(points,color){c.fillStyle=color;c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fill()}
  function spark(x,y,r,color){
@@ -477,7 +471,21 @@ function draw(t,live){
  if(zoom!==1){
   c.translate(180,300);c.scale(zoom,zoom);c.translate(-180,-300)
  }
- if(urban){
+ if(multi&&live&&!hunt){
+  const skyline=urban?city:bg
+  if(skyline&&skyline.width)c.drawImage(skyline,0,0,360,640)
+  else rect(0,0,360,640,'#14283d')
+  // Leave the city visible below the separated viaducts.
+  const abyss=c.createLinearGradient(0,145,0,640)
+  abyss.addColorStop(0,'#10112800');abyss.addColorStop(.28,urban?'#111334':'#879ed4')
+  abyss.addColorStop(1,urban?'#080e23':'#596896')
+  rect(-20,145,400,510,abyss)
+  for(let k=0;k<23;k++){
+   const x=k*17-9,y=233+(k*53)%196
+   rect(x,y,16,650-y,urban?'#151835':'#617db1')
+   for(let j=0;j<13;j++)if((j+k)%3!==0)rect(x+4,y+j*18+5,4,4,urban?'#575184':'#9cb6cf')
+  }
+ }else if(urban){
   // Only the skyline and road participate in the short launch push.
   if(city&&city.width)c.drawImage(city,0,0,360,640)
   else rect(0,0,360,640,'#14283d')
@@ -779,14 +787,8 @@ function draw(t,live){
   if(urban){text(str,x,y+1,size,'#0e2031');text(str,x,y,size,color==='#fff5b4'||color==='#fff19a'?'#ff8fd4':'#e2f6ff');return}
   c.font='900 '+size+'px sans-serif';c.textAlign='center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#463877';c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
  }
- if(hasHome&&lobby&&!live&&!panel){
-  if(cat.track)cat.track(null)
-  if(album){rescue.album(c,{rect,box,text});return}
-  rails.home(c,t,{urban,cat,notes,multi,selected,rescue,guide,quiet:still,best:best(),text})
-  return
- }
  if(trip&&panel==='result'){trip.result(c,{text,box,rect,run});return}
- if(!trip&&(!battle||!live))banner(battle?'夜翼挑战':hunt&&panel?'星轨寻宝':power?'✦ 星光共鸣 ✦':chart.insomnia?chart.title:hard?'霓虹跃迁 · 困难':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
+ if(!trip&&(!battle||!live))banner(battle?'夜翼挑战':hunt&&panel?'星轨寻宝':power?'✦ 星光共鸣 ✦':chart.insomnia?chart.title:hard?(chart.bpm===110?'晴空小步 · 困难':'霓虹跃迁 · 困难'):chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
  function box(x,y,w,h,fill,border='#fff3cf'){
   if(urban){
    const active=fill==='#a53766'||fill==='#834986'||fill==='#90508c'
@@ -880,7 +882,7 @@ function draw(t,live){
   box(16,179,202,42,'#514080')
   banner(chart.insomnia?(chart.audio==='pulse.mp3'?'切歌 · Insomnia 鼓点':chart.audio==='sample'?'切歌 · Insomnia 试听':'切歌 · Insomnia 原曲'):'切歌  ·  '+(chart.bpm===128?'霓虹跃迁':'晴空小步')+'  '+chart.bpm,117,205,15,'#fff6b8')
   box(224,179,120,42,hard?'#a53766':'#514080')
-  banner(chart.insomnia?'困难  '+chart.notes.length:chart.bpm===128?(hard?'困难  144  ⇄':'普通  89  ⇄'):'普通  74',284,205,15,'#fff5b4')
+  banner(chart.insomnia?(hard?'困难  ':'普通  ')+chart.notes.length:chart.bpm===128?(hard?'困难  144  ⇄':'普通  89  ⇄'):(hard?'困难  ':'普通  ')+chart.notes.length,284,205,15,'#fff5b4')
   box(27,355,146,38,'#564080')
   box(187,355,146,38,'#834986')
   banner('我的背包',100,380,15)
@@ -1316,7 +1318,7 @@ function draw(t,live){
   c.restore()
  }
  }
- cat.draw(c,180,594,t,1,power,urban,urban&&cityFX,air,still)
+ cat.draw(c,180,594-(tri&&!air?rails.leap(t)*13:0),t,1,power,urban,urban&&cityFX,air,still)
  if(air)trip.convoy(c,t,air,pose,still)
  if(trip&&live)trip.caught(c,t,pose,urban&&!cityFX)
  // Carry the actual collected item to the current pack, including during dodges.
@@ -1403,11 +1405,11 @@ function draw(t,live){
    banner('切换主题可查看另一组收藏',180,407,13)
   }
   box(79,426,202,42,'#90508c')
-  banner('返回练习',180,453,16)
+  banner(result&&hasHome?'返回首页':'返回练习',180,453,16)
  }
 
 }
-return {homeAction,inLobby:()=>!!(lobby&&!panel),shortEnd:t=>!!trip&&trip.shortEnd(t),showHome:()=>{guide=false;album=false;lobby=hasHome},settings:()=>{guide=false;album=false;lobby=false},setMulti,multi:()=>multi,challenge,battleTap,battleState:()=>battle&&battle.b,defeated:()=>battle&&!battle.b.shield,treasure,huntOver:t=>!!hunt&&t>=32*beatMs,learnRun,precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,rescue:trip?trip.stats():null,rail:multi?rails.stats():null,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
+return {homeAction,inLobby:()=>!!(lobby&&!panel),shortEnd:t=>!!trip&&trip.shortEnd(t),showHome:()=>{hub.home();guide=false;album=false;lobby=hasHome},settings:()=>{hub.home();guide=false;album=false;lobby=false},setMulti,multi:()=>multi,challenge,battleTap,battleState:()=>battle&&battle.b,defeated:()=>battle&&!battle.b.shield,treasure,huntOver:t=>!!hunt&&t>=32*beatMs,learnRun,precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,rescue:trip?trip.stats():null,rail:multi?rails.stats():null,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
 }
 if(typeof module!=='undefined')module.exports=scene
 

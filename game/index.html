@@ -16,9 +16,9 @@ small{display:block;margin:10px;color:#92a1c7}
 small a{background:none;padding:0;font-size:12px}
 #quick{width:min(94vw,46dvh,428px)}
 #quick button:first-child{color:#8df8e5}
-body.home #quick button:nth-child(-n+2),body.home #tip{display:none}
-body.home #quick{width:112px;margin:12px auto 0}
-body.home #quick button{background:transparent;border:1px solid #324762;border-radius:24px;padding:6px}
+body.home #quick,body.home details,body.home #tip{display:none}
+main{padding-top:max(8px,calc((100dvh - min(167.11vw,86dvh,760px)) * .34))}
+canvas{width:min(94vw,48.375dvh,428px)}
 </style>
 <main><canvas width=720 height=1280 aria-label="云团夜航音乐跑酷"></canvas>
 <p id=tip>正在加载 Insomnia…</p>
@@ -27,14 +27,14 @@ body.home #quick button{background:transparent;border:1px solid #324762;border-r
 <nav><button onclick="playTrack(5)">整曲挑战</button><button onclick="playTrack(6)">30 秒试听</button><button onclick="selectBoss()">整曲 Boss</button></nav>
 <nav><button style="color:#ffb4db" onclick="fight()">Boss 战</button><button onclick="start(false,false,true)">寻宝</button><button style="background:#79f4e3;color:#121330" onclick="shortRun(false)">连滑试打</button><button onclick="shortRun(true)">连滑示范</button></nav>
 <nav><button data-d=LEFT>← 左闪</button><button data-d=UP>↑ 跳跃</button><button data-d=DOWN>↓ 滑铲</button><button data-d=RIGHT>→ 右闪</button><button data-d=MISS>失误</button></nav>
-<nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip?v=49">下载源码</a></nav>
+<nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip?v=50">下载源码</a></nav>
 <nav><button onclick="previewHit(false)">PERFECT</button><button onclick="previewHit(true)">PERFECT+</button></nav>
 <nav><button onclick="practiceSong()">鼓点练习</button><button onclick="recording.click()">导入原曲</button><button id=saveMap onclick="saveSong()">导出谱面</button></nav>
 <input hidden id=recording type=file accept="audio/*,.mp3,.m4a,.wav">
 <small><a href="https://music.apple.com/gb/album/insomnia/1209606459?i=1209606737" target="_blank" rel="noopener">Craig David · Insomnia ↗ Apple Music 试听</a> · 鼓点练习为自制伴奏</small>
 
 <small>happy tune · syncopika · CC BY 3.0 · <a href="说明.txt">署名与说明</a></small></details></main>
-<script src=insomnia.js?v=49></script><script src=timing.js?v=49></script><script src=themes.js?v=49></script><script src=sound.js?v=49></script><script src=cat.js?v=49></script><script src=boss.js?v=49></script><script src=rescue.js?v=49></script><script src=rails.js?v=49></script><script src=scene.js?v=49></script><script>
+<script src=insomnia.js?v=50></script><script src=timing.js?v=50></script><script src=themes.js?v=50></script><script src=sound.js?v=50></script><script src=cat.js?v=50></script><script src=boss.js?v=50></script><script src=rescue.js?v=50></script><script src=rails.js?v=50></script><script src=hub.js?v=50></script><script src=scene.js?v=50></script><script>
 const cv=document.querySelector('canvas'),img=new Image(),nativeAudio=new Audio()
 let music=nativeAudio
 function playTrack(i){
@@ -43,8 +43,8 @@ function playTrack(i){
  tip.textContent=i===6?'Apple Music · 30 秒原曲试听 · 首个箭头在第 2 秒':'音乐开始后，箭头中心到线时转向'
 }
 function selectBoss(){if(s){stopDemo();if(slot!==5)select(5);fight()}}
-const nightSkin=new Image();nightSkin.src="cat-night.png?v=49"
-const city=new Image();city.src="city.jpg?v=49"
+const nightSkin=new Image();nightSkin.src="cat-night.png?v=50"
+const city=new Image();city.src="city.jpg?v=50"
 const bg=new Image();bg.src='day.jpg'
 const night=new Image();night.src='night.jpg'
 const sound=createSound(null,music)
@@ -107,41 +107,47 @@ recording.onchange=async()=>{
  finally{loadingSong=false}
 }
 async function saveSong(){
- const chart=maps[4]||await fetch('insomnia.json?v=49').then(r=>r.json())
+ const chart=maps[4]||await fetch('insomnia.json?v=50').then(r=>r.json())
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob(['module.exports='+JSON.stringify(chart)],{type:'text/javascript'}))
  a.download='recording.js';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
  tip.textContent=maps[4]?'已导出本地录音对应的整谱':'已导出整曲鼓点校准版谱面'
 }
-function select(i,short=false){
+function select(i,short=false,choice=null){
  excerpt=short
  slot=i
- const map=short?{...maps[2],audio:'trace.mp3',notes:maps[2].notes.filter(n=>n.time>=52500&&n.time<56250)}:maps[i]
+ const map=choice?{...(i===5&&!choice.hard?normalMix(maps[i]):i===1&&choice.hard?sunnyMix(maps[i]):maps[i]),hub:true}:short?{...maps[2],audio:'trace.mp3',notes:maps[2].notes.filter(n=>n.time>=52500&&n.time<56250)}:maps[i]
  music.pause()
- const src=i===5&&fullSource?fullSource:i===6?'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/23/05/d1/2305d1e7-e3d8-4215-5c5f-6367a26b4b54/mzaf_15904095777847061883.plus.aac.p.m4a':i===4?localAudio:map.audio+'?v=49'
+ const src=i===5&&fullSource?fullSource:i===6?'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/23/05/d1/2305d1e7-e3d8-4215-5c5f-6367a26b4b54/mzaf_15904095777847061883.plus.aac.p.m4a':i===4?localAudio:map.audio+'?v=50'
  if(music.getAttribute('src')!==src)music.src=src
  sync=timing(cv,()=>music.currentTime*1000,()=>performance.now(),map.bpm,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},()=>{music.currentTime=0;music.play().catch(()=>{sync.cancel();tip.textContent='音乐加载失败，请重试'})},()=>music.pause(),map.origin);notes=notes||createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img,map.bpm,nightSkin),bg,sound,notes,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},night,city);}
 img.onload=async()=>{
- maps=await Promise.all(['neon.json','normal.json','hard.json'].map(file=>fetch(file+'?v=49').then(r=>r.json())))
- maps.push(insomniaChart(),null,await fetch('insomnia.json?v=49').then(r=>r.json()),{...insomniaChart(30019,125.4,162,'sample'),title:'Insomnia · 试听'})
+ maps=await Promise.all(['neon.json','normal.json','hard.json'].map(file=>fetch(file+'?v=50').then(r=>r.json())))
+ maps.push(insomniaChart(),null,await fetch('insomnia.json?v=50').then(r=>r.json()),{...insomniaChart(30019,125.4,162,'sample'),title:'Insomnia · 试听'})
  // Make restarts and Boss resumes seekable even on hosts without HTTP range requests.
  const route=location.search.includes('sample')?6:location.search.includes('neon')?2:5
  if(route===5){
   const tip=document.getElementById('tip')
   tip.textContent='正在加载 Insomnia · 3:27'
   try{
-   const response=await fetch(maps[5].audio+'?v=49')
+   const response=await fetch(maps[5].audio+'?v=50')
    if(!response.ok)throw Error('audio')
    fullSource=URL.createObjectURL(await response.blob())
   }catch(e){fullSource=null}
   tip.textContent='按住屏幕任意位置，箭头中心到线时转向'
  }
  select(route);if(slot===6)tip.textContent='点「30 秒试听」跟着原唱滑动，或点自动演示';frame()
-};img.src='cat.png?v=49'
+};img.src='cat.png?v=50'
 document.querySelectorAll('[data-d]').forEach(b=>b.onpointerdown=e=>{if(sync?.active())return;if(b.dataset.d==='MISS'&&live)return;s?.input(b.dataset.d,time(e),live)})
 onkeydown=e=>{if(!sync?.active()&&!e.repeat&&e.key.startsWith('Arrow')){e.preventDefault();s?.input(e.key.slice(5).toUpperCase(),time(e),live)}}
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{
- if(e.isPrimary){s?.release();sync?.release()}
+ if(e.isPrimary){
+  if(e.type==='pointerup'&&live&&cv.hasPointerCapture(e.pointerId)){
+   const r=cv.getBoundingClientRect()
+   s.move((e.clientX-r.left)*360/r.width,(e.clientY-r.top)*640/r.height,time(e),true)
+  }
+  s?.release();sync?.release()
+ }
 }
 cv.onpointerdown=e=>{
  if(!e.isPrimary)return
@@ -155,7 +161,12 @@ cv.onpointerdown=e=>{
   if(action)return
  }
  if(!live){
-  const action=s?.homeAction(x,y)
+  let action=s?.homeAction(x,y,time(e))
+  if(action&&typeof action==='object'){
+   const cfg=action
+   select(cfg.song===0?5:cfg.song===2?1:cfg.hard?2:0,false,cfg)
+   s.setMulti(cfg.multi);action=cfg.action
+  }
   if(['start','auto','rescue','tour','short'].includes(action)){
    start(action==='auto'||action==='tour',false,false,action==='short'?'short':action==='rescue'||action==='tour')
    if(action==='start'||action==='rescue'||action==='short'){cv.setPointerCapture(e.pointerId);s.down(x,y,time(e))}

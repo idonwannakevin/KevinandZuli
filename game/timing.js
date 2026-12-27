@@ -175,14 +175,60 @@ function startSwipe(x,y,t){
 // can have a clear net direction despite alternating noisy sample axes.
 function trackSwipe(f,x,y,t,linked=false){
  if(t<f.last)return
+ const drift=f.drift||(f.drift=[])
+ if(t-f.last>=100)drift.length=0
+ if(!drift.length)drift.push({x:f.px,y:f.py,t:Math.max(t-16,f.last)})
+ drift.push({x,y,t})
+ while(drift.length>2&&(t-drift[0].t>180||drift.length>42))drift.shift()
  const trail=f.trail||(f.trail=[])
  if(t-f.last>=100)trail.length=0
  if(!trail.length)trail.push({x:f.px,y:f.py,t:Math.max(t-16,f.last)})
  trail.push({x,y,t})
- while(trail.length>2&&(t-trail[0].t>98||trail.length>32))trail.shift()
+ while(trail.length>2&&(t-trail[0].t>130||trail.length>32))trail.shift()
  const hit=segmentSwipe(f,x,y,t,linked)
- if(hit){trail.splice(0,trail.length-1);return hit}
+ if(hit){drift.splice(0,drift.length-1);trail.splice(0,trail.length-1);return hit}
  const first=trail[0],dt=t-first.t
+ // Compare short sample averages so a slow corner survives alternating
+ // sensor noise. Neither the chart nor the next expected arrow is consulted.
+ if(dt>=48&&trail.length>=4){
+  const n=trail.length,k=Math.max(1,Math.floor(n/4)),m=Math.floor((n-k)/2)
+  let dx=0,dy=0,mx=0,my=0
+  for(let j=0;j<k;j++){
+   const a=trail[j],b=trail[n-k+j],mid=trail[m+j]
+   dx+=b.x-a.x;dy+=b.y-a.y;mx+=mid.x-a.x;my+=mid.y-a.y
+  }
+  const h=Math.abs(dx)>Math.abs(dy),a=h?dx:dy,b=h?dy:dx
+  const dir=h?(a>0?'RIGHT':'LEFT'):(a>0?'DOWN':'UP')
+  const progress=(h?mx:my)/a
+  if(dir!==f.dir&&Math.abs(a)>=k*(dt>=85?1.52:2.25)&&Math.abs(a)>Math.abs(b)*1.44&&progress>.12&&progress<.88){
+   f.x=x;f.y=y;f.t=t;f.dir=dir;f.pending=false
+   drift.splice(0,drift.length-1);trail.splice(0,n-1)
+   return {dir,at:first.t+dt*.44}
+  }
+ }
+ // A very small sustained stroke can take a full 150 ms to cross
+ // the noise floor. Date it from its motion, not the confirming frame.
+ if(t-drift[0].t>=120&&drift.length>=5){
+  const n=drift.length,k=Math.max(1,Math.floor(n/5))
+  let a=0,b=0
+  for(let i=0;i<k;i++){a+=drift[n-1-i].x-drift[i].x;b+=drift[n-1-i].y-drift[i].y}
+  const h=Math.abs(a)>Math.abs(b),axis=h?'x':'y',delta=h?a:b
+  const d=h?(delta>0?'RIGHT':'LEFT'):(delta>0?'DOWN':'UP')
+  if(d!==f.dir&&Math.abs(delta)>k*1.07&&Math.abs(delta)>Math.abs(h?b:a)*1.65){
+   let ok=true
+   for(let j=1;j<=3;j++){
+    let q=0
+    for(let i=0;i<k;i++)q+=drift[i+Math.round(j*(n-k)/4)][axis]-drift[i][axis]
+    if(Math.abs(q/delta-j/4)>.23){ok=false;break}
+   }
+   if(ok){
+    const at=drift[0].t+(t-drift[0].t)*.36
+    f.x=x;f.y=y;f.t=t;f.dir=d;f.pending=false
+    drift.splice(0,n-1);trail.splice(0,trail.length-1)
+    return {dir:d,at}
+   }
+  }
+ }
  if(dt<34||trail.length<4)return
  const dx=x-first.x,dy=y-first.y,ax=Math.abs(dx),ay=Math.abs(dy)
  const d=Math.max(ax,ay)
@@ -192,7 +238,7 @@ function trackSwipe(f,x,y,t,linked=false){
  const mid=trail[trail.length>>1],progress=ax>ay?(mid.x-first.x)/dx:(mid.y-first.y)/dy
  if(progress<.13||progress>.93)return
  f.x=x;f.y=y;f.t=t;f.dir=dir;f.pending=false
- trail.splice(0,trail.length-1)
+ drift.splice(0,drift.length-1);trail.splice(0,trail.length-1)
  return {dir,at:first.t+dt*.5}
 }
 function segmentSwipe(f,x,y,t,linked=false){
@@ -230,7 +276,9 @@ function segmentSwipe(f,x,y,t,linked=false){
  // During a held trace, accept a clean two-sample corner earlier.
  // Infer the turn exclusively from motion, never from the chart direction.
  const corner=linked&&f.dir&&f.samples>=2&&cross>=5&&cross>=Math.abs(along)*1.25
- if(d<8&&!sustained&&!corner)return
+ const flick=d>=5.2&&d>1.45*Math.min(ax,ay)
+ const short=f.samples>=2&&d>=3.9&&d>1.55*Math.min(ax,ay)
+ if(d<8&&!sustained&&!corner&&!flick&&!short)return
  if(d<1.16*Math.min(ax,ay)){
   // Roll the local origin forward instead of dropping a diagonal segment.
   f.x=x-dx*6/d;f.y=y-dy*6/d;f.t=t;return

@@ -11,8 +11,8 @@ function createRescue(chart,storage,sound){
  }catch(e){}
  if(profile.buddy>6||!(profile.seen&(1<<(profile.buddy-1))))profile.buddy=0
  const count=()=>names.filter((_,i)=>profile.seen&(1<<i)).length
- const offer=i=>[5,133,286].indexOf(i)
- const first=[24,144,298]
+ const offer=i=>[5,133,286].indexOf(chart.gentle?chart.notes[i].id:i)
+ const first=[24,144,298].map(id=>chart.gentle?chart.notes.findIndex(n=>n.id===id):id)
  const station=i=>first.findIndex(j=>i>=j&&i<j+24)
  const clamp=v=>Math.min(1,Math.max(0,v))
  function lift(t){
@@ -25,7 +25,7 @@ function createRescue(chart,storage,sound){
  }
  let formation=[],lastFrame=-1,burst,st,waves,auto,lastMsg,until,committed,wonMask,capture
  function start(demo,short=false,seed=Math.floor(Math.random()*4294967296)){
-  st={short,buddy:profile.buddy,limit:profile.buddy===1?4:3,need:profile.buddy===4?12:16,stage:-1,beatHits:0,charge:0,fuel:0,saved:[],cargo:[],gear:[],shield:0,magnet:0,
+  st={short,buddy:profile.buddy,limit:profile.buddy===1?4:3,need:(chart.gentle?12:16)-(profile.buddy===4?4:0),stage:-1,beatHits:0,charge:0,fuel:0,saved:[],cargo:[],gear:[],shield:0,magnet:0,
       strikes:0,pulls:0,missed:0,score:0,seed,settled:false}
   formation=[];lastFrame=-1;burst=null;auto=demo;until=0;capture=null;wonMask=0;committed=false
   st.flightHits=st.flightPerfect=st.dodges=st.catches=0

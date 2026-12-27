@@ -13,20 +13,20 @@ const sound=require('./sound.js').createSound(wx,audio)
 let enabled=true
 const notes=require('./themes.js')(()=>wx.createImage(),songs[0])
 let fullReady=false,loadingFull=false
-function select(i){
+function select(i,choice=null){
  if(i===4&&!fullReady&&typeof wx.loadSubpackage==='function'){
   if(loadingFull)return
   loadingFull=true
   if(wx.showLoading)wx.showLoading({title:'加载 Insomnia',mask:true})
   const done=()=>{loadingFull=false;if(wx.hideLoading)wx.hideLoading()}
   wx.loadSubpackage({name:'full',
-   success(){done();fullReady=true;select(4)},
+   success(){done();fullReady=true;select(4,choice)},
    fail(){done();if(wx.showToast)wx.showToast({title:'整曲加载失败，点切歌重试',icon:'none'})}
   })
   return
  }
  slot=i
- const chart=songs[slot]
+ const chart=choice?{...(i===4&&!choice.hard?require('./hub.js').normalMix(songs[i]):i===1&&choice.hard?require('./hub.js').sunnyMix(songs[i]):songs[i]),hub:true}:songs[slot]
  audio.src=chart.audio
  s=scene(canvas,img,chart,make(img,chart.bpm,nightSkin),bg,sound,notes,{get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)},night,city)
 sync=require('./timing.js').timing(canvas,()=>audio.currentTime*1000,()=>Date.now(),chart.bpm,{get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)},()=>{audio.seek(0);audio.play()},()=>audio.stop(),chart.origin)
@@ -54,7 +54,12 @@ wx.onTouchStart(e=>{if(!ready||loadingFull||e.touches.length!==1)return
   if(action)return
  }
  if(!live){
-  const action=s.homeAction(x,y)
+  let action=s.homeAction(x,y,time(e))
+  if(action&&typeof action==='object'){
+   const cfg=action
+   select(cfg.song===0?4:cfg.song===2?1:cfg.hard?2:0,cfg)
+   s.setMulti(cfg.multi);action=cfg.action
+  }
   if(action==='handled')return
   if(['start','auto','rescue','tour','short'].includes(action)){
    s.reset(action==='auto'||action==='tour',sync,action==='short'?'short':action==='rescue'||action==='tour');sync.reset();audio.seek(0);audio.play();live=true
@@ -84,12 +89,16 @@ wx.onTouchStart(e=>{if(!ready||loadingFull||e.touches.length!==1)return
  if(!live&&y>=80&&y<125&&s.canStart(time())){s.reset(x<180,sync);sync.reset();audio.seek(0);audio.play();live=true;return}
  s.down(x,y,time(e))
 })
-function releaseFinger(e){
+function releaseFinger(e,cancel=false){
  if(e&&e.touches&&Array.from(e.touches).some(p=>p.identifier===activeId))return
+ if(!cancel&&ready&&live&&e&&e.changedTouches){
+  const end=Array.from(e.changedTouches).find(p=>p.identifier===activeId)
+  if(end)s.move(...point(e,end),time(e),true)
+ }
  activeId=null
  if(ready){s.release();sync.release()}}
 wx.onTouchEnd(releaseFinger)
-wx.onTouchCancel(releaseFinger)
+wx.onTouchCancel(e=>releaseFinger(e,true))
 wx.onTouchMove(e=>{
  const p=Array.from(e.touches).find(p=>p.identifier===activeId)
  if(!p)return

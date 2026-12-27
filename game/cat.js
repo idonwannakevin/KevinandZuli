@@ -26,7 +26,7 @@ function createCat(base,bpm=110,nightSkin=null){
   // Let a slide flow into the crouch without applying its full depth twice.
   const brace=load*(1-slide)*(1-jump)*(1-.8*Math.abs(bank))
   const drive=thrust*(1-.9*jump)*(1-.65*slide)
-  return {row,frame:Math.floor(t*8),x:track?track(ms)+7*bank:74*bank,y:-46*jump-18*drive,brace,drive,jump,slide,bank,wind,cycle,rig,
+  return {row,frame:Math.floor(t*8),x:track?track(ms)+bank:74*bank,y:-46*jump-18*drive,brace,drive,jump,slide,bank,wind,cycle,rig,
    packX:64+bank*11+1.6*Math.sin(cycle*2*Math.PI),packY:71+16*brace-4*drive+slide*20-jump*3+1.9*Math.cos(cycle*4*Math.PI)}
  }
  // Articulated rear-view sprint. Coordinates are local to the 128px sprite cell.

@@ -6,7 +6,7 @@ function makeRails(chart,links){
  let x=0,last=-Infinity
  for(let i=0;i<a.length;i++){
   const n=a[i],d=dx(n.direction)
-  if(!x&&d&&n.time>4900&&n.time-last>11500&&i+3<a.length&&
+  if(!x&&d&&n.time>4900&&(n.time-last>11500||chart.gentle&&n.id===286)&&i+3<a.length&&
     !dx(a[i-1]&&a[i-1].direction)&&!dx(a[i+1].direction)&&dx(a[i+2].direction)===-d&&!dx(a[i+3].direction)&&
     a.slice(i,i+4).every((v,j)=>!links[i+j]&&(!j||v.time-a[i+j-1].time>=370))&&
     !(chart.cuts||[]).some(t=>t>=n.time-900&&t<a[i+3].time)){
@@ -37,7 +37,7 @@ function makeRails(chart,links){
  function bot(i){return open(i)?(fork[i].number%2?'LEFT':'RIGHT'):direction(i)}
  function offset(t){
   const v=Math.max(0,Math.min(1,(t-at)/174))
-  return 94*(from+(to-from)*v*v*(3-2*v))
+  return 102*(from+(to-from)*v*v*(3-2*v))
  }
  function hit(i,dir,grade,t,run,trip){
   const g=fork[i],good=grade!=='MISS',stamp=a[i].time
@@ -47,7 +47,7 @@ function makeRails(chart,links){
    if(good)state[side<0?'left':'right']++
   }
   const target=row(i)
-  if(good&&target!==to){from=offset(t)/94;to=target;at=t}
+  if(good&&target!==to){from=offset(t)/102;to=target;at=t}
   if(flash&&stamp>flash.until)flash=null
   if(good){
    if(stamp-ringAt>8*beat+15)unlit=0
@@ -79,7 +79,7 @@ function makeRails(chart,links){
   const cyan=urban?'#65f9ed':'#8bfff3',gold='#ffe188',ink=urban?'#101835':'#392950'
   const fade=v=>Math.min(1,Math.max(0,v))
   const Y=j=>line+(t-a[j].time)*238/chart.previewMs
-  const X=(l,y)=>180+l*(72+23*fade((y-184)/238))
+  const X=(l,y)=>180+l*(62+33*fade((y-184)/238)+8*fade((y-422)/185))
   const id=d=>['','UP','DOWN','LEFT','RIGHT'].indexOf(d)
   function path(points,color,w,fill=false){
    c.beginPath();for(const [x,y] of points)c.lineTo(x,y)
@@ -98,30 +98,59 @@ function makeRails(chart,links){
   c.save();c.lineJoin='round';c.lineCap='round'
   const g=fork[i],gate=open(i),next=row(i)
   if(!overlay){
+  // Three raised decks. The camera, decks, note centres and jump
+  // endpoints use the same cross-sections at the horizon, line and feet.
+  const air=ui.air||0,clock=quiet?0:(t-(chart.origin||0))/beat
+  const depth=y=>fade((y-184)/456)
+  const width=y=>24+depth(y)*18
+  const edge=(l,y,d,inset=0)=>[X(l,y)+d*(width(y)-inset),y]
+  const sections=[184,422,607,640]
+  const pulse=Math.pow(1-((clock%1+1)%1),3)
   for(let l=-1;l<=1;l++){
-   const x=X(l,line),top=X(l,184),lit=i<a.length&&(gate?l!==0:l===next)
-   c.globalAlpha=(urban?.97:.83)*(1-.64*(ui.air||0))
+   const x=X(l,line),lit=i<a.length&&(gate?l!==0:l===next)
    const col=gate&&l===1?gold:cyan
    const key=ink+col+lit
    if(!paintCache[key]){
-   const grad=c.createLinearGradient(0,178,0,520)
-   grad.addColorStop(0,ink+'00');grad.addColorStop(.2,ink+'ef');grad.addColorStop(.75,ink+'fa');grad.addColorStop(1,ink+'00')
-   const edge=c.createLinearGradient(0,184,0,480)
-   edge.addColorStop(0,'#75cfff00');edge.addColorStop(.31,lit?col+'83':'#95bcf84a');edge.addColorStop(.81,lit?col+'bd':'#95bcf889');edge.addColorStop(1,'#95bcf800')
-   paintCache[key]={grad,edge}
+    const grad=c.createLinearGradient(0,177,0,640)
+    grad.addColorStop(0,urban?'#31345a':'#5e69a0')
+    grad.addColorStop(.42,urban?'#192241':'#3e5287')
+    grad.addColorStop(1,urban?'#1a2344':'#384479')
+    paintCache[key]=grad
    }
-   const {grad,edge}=paintCache[key]
-   path([[top-34,180],[top+34,180],[x+46,422],[180+l*106+51,520],[180+l*106-51,520],[x-46,422]],grad,0,true)
-   c.globalAlpha=1-.83*(ui.air||0)
-   for(const side of [-1,1])path([[top+side*34,184],[x+side*46,422],[180+l*106+side*51,490]],edge,1.4)
-   c.globalAlpha=lit?.18:.05
-   path([[top,201],[x,420]],col,lit?3:1.5)
-   c.globalAlpha=(lit?.65:.32)*(1-(ui.air||0))
-   for(let k=0;k<4;k++){
-    const y=207+(((quiet?0:t/beat)+k)*55%220)
-    if(y>404)continue
-    const xx=X(l,y)
-    for(const side of [-1,1])path([[xx+side*27,y],[xx+side*31,y+3]],col,1.2)
+   function strip(d,w,z){
+    return sections.map(y=>edge(l,y,d,w)).concat(sections.slice().reverse().map(y=>edge(l,y,d,z)))
+   }
+   c.globalAlpha=1-air
+   for(const d of [-1,1])path(strip(d,-5,2),'#0a142d',0,true)
+   const deck=sections.map(y=>edge(l,y,-1)).concat(sections.slice().reverse().map(y=>edge(l,y,1)))
+   path(deck,paintCache[key],0,true)
+   const top=X(l,184)
+   path([[top-23,184],[top-18,173],[top+18,173],[top+23,184]],urban?'#292d53':'#556092',0,true)
+   path([[top-18,173],[top+18,173]],lit?col:'#809bc4',1.5)
+   for(const d of [-1,1])path([[top+d*19,174],[top+d*24,184]],'#8195b7',2)
+   c.globalAlpha=(1-air)*.46
+   for(let j=0;j<10;j++){
+    const u=((j+clock*.63+10)%10)/10,y=184+456*u*u
+    path([edge(l,y,-1,4),edge(l,y,1,4)],'#63749a',.6)
+    if(u>.75){
+     const x=X(l,y)
+     path([[x-8,y+5],[x,y],[x+8,y+5]],'#8da6c2',2)
+    }
+   }
+   for(const d of [-1,1]){
+    c.globalAlpha=1-air
+    path(strip(d,0,4),urban?'#405077':'#94afd1',0,true)
+    path(sections.map(y=>edge(l,y,d,0)),lit?col:'#8692b1',lit?1.8:1)
+    path(sections.map(y=>edge(l,y,d,7)),'#9ccbe23c',1)
+    for(let j=0;j<8;j++){
+     const v=((j+clock*.49+8)%8)/8,y=185+447*v*v,h=3+v*13
+     c.globalAlpha=(1-air)*(lit?.77+.2*pulse:.36)
+     path([edge(l,y,d,2),edge(l,y+h,d,2)],lit?col:'#c6dfff',1.8+v)
+    }
+   }
+   if(air>0){
+    c.globalAlpha=air*.21
+    path(deck,ink,0,true)
    }
    c.globalAlpha=1
    const litStar=t-ringAt<=8*beat+15&&(unlit&(1<<(l+1)))
@@ -147,7 +176,7 @@ function makeRails(chart,links){
   let end=i
   while(end<a.length&&Y(end)>=184){
    const f=fork[end]
-   if(ui.trip&&ui.trip.isShort()&&end>=80)break
+   if(ui.trip&&ui.trip.isShort()&&ui.trip.shortEnd(a[end].time))break
    if(f&&end>=f.start+2&&!chosen[f.start])break
    end++
   }
@@ -256,78 +285,6 @@ function makeRails(chart,links){
    c.fillStyle=color;c.textAlign='center';c.font=weight+' '+z+'px system-ui,sans-serif';c.fillText(value,x,y)
   }
   c.save()
-  const active=selected?0:multi?1:2
-  const ocean=urban?'#09122e':'#192546',lilac='#b1bfde'
-  const wave=quiet?0:Math.sin(t/880)
-  const shade=c.createLinearGradient(0,0,0,338)
-  shade.addColorStop(0,urban?'#090e29':'#223662')
-  shade.addColorStop(.49,urban?'#17245488':'#374f7899')
-  shade.addColorStop(1,ocean)
-  c.fillStyle=shade;c.fillRect(0,0,360,345)
-  function dot(x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
-  function gleam(x,y,r,col){
-   poly([[x,y-r],[x+1,y-1],[x+.68*r,y],[x+1,y+1],[x,y+r],[x-1,y+1],[x-.68*r,y],[x-1,y-1]],col)
-  }
-  for(let i=0;i<42;i++){
-   const x=(i*83+9)%360,y=12+(i*47)%245
-   dot(x,y,i%4?.7:1.25,i%4?'#e2f8ff88':cyan)
-  }
-  for(const [x,y,r] of [[42,61,7],[309,93,9],[91,137,6],[264,179,9],[50,212,6],[297,242,6]])gleam(x,y,r+wave,gold)
-  title('C L O U D C A T     /     R H Y T H M',180,34,10,cyan)
-  title('云 团 夜 航',180,91,39,'#32245e',900)
-  title('云 团 夜 航',180,87,39,'#31bbc8',900)
-  title('云 团 夜 航',180,84,39,white,900)
-  for(const side of [-1,1]){
-   c.save();c.translate(180,0);c.scale(side,1)
-   for(let j=0;j<3;j++){
-    const x=68+j*58,y=278-j*13+wave*3
-    dot(x,y,44+j*4,urban?'#313e71':'#627dad')
-    dot(x+1,y+4,44+j*4,urban?'#222f57':'#52628e')
-   }
-   for(let j=0;j<4;j++)dot(40+j*54,309-j*10,47,ocean)
-   c.restore()
-  }
-  for(const d of [-1,1]){
-   const x=180+d*103,y=216+d*8+wave*d*6
-   poly([[x,y],[x+18*d,y+22],[x+32*d,y+27]],'#b9fff775',2)
-   if(selected){
-    const id=d<0?(rescue.profile.buddy||1)-1:rescue.profile.buddy===2?2:1
-    rescue.kitten(c,x,y,.94,id)
-   }else notes.draw(c,d<0?3:4,x,y,.71,d<0?cyan:gold,0,quiet)
-  }
-  cat.pace(0,beatTime,0,0)
-  cat.glide(c,180,177+wave*5,t,1.37,urban,.055*wave,wave)
-  c.fillStyle=ocean;c.fillRect(0,310,360,330)
-  btn(16,288,328,74,'#121f3c','#3c5379')
-  for(let j=0;j<7;j++){
-   const h=6+Math.abs(Math.sin((quiet?1:t/420)+j*.71))*(j%2?25:17)
-   c.fillStyle=j===3?gold:cyan;c.fillRect(31+j*5,325-h/2,3,h)
-  }
-  title('Insomnia',127,322,20,white,800)
-  title('Craig David',119,343,13,lilac,500)
-  title('03:27',293,320,16,white)
-  title('125.4 BPM',293,342,11,cyan)
-  for(let i=0;i<3;i++){
-   const x=16+i*112
-   btn(x,374,104,40,i===active?cyan:ink,i===active?cyan:'#48597d')
-   title(['夜航救援','三轨分岔','经典单轨'][i],x+52,400,15,i===active?ink:white)
-  }
-  title(['跟拍起飞，带迷路的小猫回家','穿梭三轨，选择充能或高分路线','盯住判定线，跟着鼓点连续转向'][active],180,439,15,white)
-  title(selected?'整曲最佳  '+rescue.profile.best+'/12    ·    单站最佳  '+rescue.profile.shortBest+'/4':(best?'个人最佳  '+best+' 分':'困难  ·  '+a.length+' 个音符'),180,462,13,lilac)
-  btn(16,477,159,38,'#162642','#344b70')
-  rescue.kitten(c,39,497,.61,rescue.profile.buddy-1)
-  title(rescue.companion()?rescue.companion()+' 同行  ›':'选择搭档  ›',109,501,13,gold)
-  btn(184,477,160,38,'#162642','#344b70')
-  title(selected?'单站速救   46s  ›':'玩法指南  ›',264,501,14,cyan)
-  btn(16,525,205,50,cyan,cyan)
-  poly([[42,543],[53,550],[42,557]],ink)
-  title(selected?'整曲救援':'开始挑战',130,557,20,ink,850)
-  btn(231,525,113,50,'#342248','#cb83ba')
-  title('Boss 战',288,556,17,'#ffb9e1')
-  for(let i=0;i<4;i++){
-   if(i)poly([[i*90,596],[i*90,610]],'#425278',1)
-   title(['猫舍 '+rescue.count()+'/6','自动演示','玩法指南','练习设置'][i],45+90*i,608,13,i?white:gold)
-  }
   if(ui.guide){
    c.fillStyle='#060c20ef';c.fillRect(0,0,360,640)
    title('玩法指南',180,73,28,white)
@@ -344,6 +301,6 @@ function makeRails(chart,links){
   }
   c.restore()
  }
- return {home,reset,hit,accept,bot,offset,draw,row,direction,open,gates,stats:()=>({...state})}
+ return {leap:t=>Math.abs(from-to)>.08?Math.sin(Math.PI*Math.min(1,Math.max(0,(t-at)/174))):0,home,reset,hit,accept,bot,offset,draw,row,direction,open,gates,stats:()=>({...state})}
 }
 if(typeof module!=='undefined')module.exports=makeRails
