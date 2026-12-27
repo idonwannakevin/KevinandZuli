@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>云团夜航 · 网页试玩与调试</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #05070D;
+      overflow: hidden;
+      font-family: sans-serif;
+    }
+    #stage {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #game {
+      width: min(100vw, calc(100vh * 720 / 1280));
+      height: min(100vh, calc(100vw * 1280 / 720));
+      touch-action: none;
+      outline: none;
+      background: #0B1026;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game" width="720" height="1280"></canvas>
+  </div>
+  <script src="./web/bundle.js"></script>
+  <script>
+    if (window.CNV_BOOTSTRAP && window.CNV_BOOTSTRAP.bootWeb) {
+      window.CNV_BOOTSTRAP.bootWeb();
+    }
+  </script>
+</body>
+</html>

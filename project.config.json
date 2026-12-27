@@ -1,0 +1,14 @@
+{
+  "description": "云团夜航 竖屏微信音乐跑酷小游戏",
+  "compileType": "game",
+  "appid": "touristappid",
+  "projectname": "cloud-night-voyage",
+  "libVersion": "3.0.0",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "postcss": false,
+    "minified": false
+  },
+  "condition": {}
+}

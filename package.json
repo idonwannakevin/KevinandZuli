@@ -1,0 +1,14 @@
+{
+  "name": "cloud-night-voyage",
+  "version": "1.3.0",
+  "private": true,
+  "description": "云团夜航：竖屏微信音乐跑酷小游戏（TRAE Spec 评审后实现）",
+  "scripts": {
+    "test": "node tests/run-tests.js && node tests/app-tests.js",
+    "test:core": "node tests/run-tests.js",
+    "test:app": "node tests/app-tests.js",
+    "gen:audio": "node tools/gen-audio.js",
+    "build:web": "node tools/build-web.js",
+    "serve": "node tools/serve-web.js 8137"
+  }
+}
