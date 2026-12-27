@@ -39,7 +39,7 @@ function makeRails(chart,links){
   const v=Math.max(0,Math.min(1,(t-at)/174))
   return 94*(from+(to-from)*v*v*(3-2*v))
  }
- function hit(i,dir,grade,t,run){
+ function hit(i,dir,grade,t,run,trip){
   const g=fork[i],good=grade!=='MISS',stamp=a[i].time
   if(open(i)){
    const side=good?dx(dir):dx(a[i].direction)
@@ -60,7 +60,7 @@ function makeRails(chart,links){
    const q=chosen[g.start]
    if(good)q.hits++
    if(grade.startsWith('PERFECT'))q.perfect++
-   if(i===g.start+3&&q.valid){
+   if(i===g.start+3&&q.valid&&!(trip&&trip.offer(g.start)>=0)){
     let msg='路线结束'
     if(q.side<0&&q.hits>=3){
      state.won++
@@ -147,6 +147,7 @@ function makeRails(chart,links){
   let end=i
   while(end<a.length&&Y(end)>=184){
    const f=fork[end]
+   if(ui.trip&&ui.trip.isShort()&&end>=80)break
    if(f&&end>=f.start+2&&!chosen[f.start])break
    end++
   }
@@ -180,7 +181,7 @@ function makeRails(chart,links){
     for(const l of [-1,1]){
      const xx=X(l,y),col=l===1?gold:cyan
      pill(xx,y,74,36,ink);pill(xx,y,69,31,col)
-     text(l===1?'高分 →':'← 充能',xx,y+5,14,ink)
+     text(ui.trip&&ui.trip.offer(j)>=0?(l===1?'护盾 →':'← 磁爪'):l===1?'高分 →':'← 充能',xx,y+5,14,ink)
     }
     caption('任选',180,y,48,'#fff',12)
    }else{
@@ -216,6 +217,9 @@ function makeRails(chart,links){
     if(k===j)dot(x,458,11,col)
     text(arrow[r.steps[k].direction],x,464,17,k===j?ink:k<j?'#8794ac':'#fff')
    }
+  }else if(g&&ui.trip&&ui.trip.offer(g.start)>=0){
+   if(gate)caption('磁爪吸邻轨   ←   任选   →   护盾挡雷',180,459,266,'#fff')
+   else caption('装备随队  ·  继续跟拍',180,459,184,cyan)
   }else if(gate){
    caption('←  3 命中   +25% 星光',103,459,144,cyan)
    caption('3 Perfect   +2500  →',257,459,144,gold)
@@ -230,7 +234,7 @@ function makeRails(chart,links){
   c.restore()
  }
  function home(c,t,ui){
-  const {urban,cat,notes,multi,quiet,best,text}=ui
+  const {urban,cat,notes,multi,quiet,best,text,selected,rescue}=ui
   const cyan='#77f6ee',gold='#ffe29c',white='#f4f8ff',ink='#0b142c'
   const beatTime=t/beat,phase=beatTime%1,bump=(1-phase)**3
   function poly(p,color,w){
@@ -252,10 +256,10 @@ function makeRails(chart,links){
   shade.addColorStop(.58,'#0d1632d9');shade.addColorStop(1,'#090e23')
   c.fillStyle=shade;c.fillRect(0,0,360,640)
   title(urban?'C L O U D C A T     /     0 7':'C L O U D C A T     /     0 1',180,33,11,cyan)
-  title('INSOMNIA',180,86,46,white,900)
-  title('Craig David     ·     125.4 BPM     ·     03:27',180,110,13,'#d3daef',550)
+  title(selected?'夜 航 救 援':'INSOMNIA',180,86,selected?38:46,white,900)
+  title(selected?'INSOMNIA    /    Craig David    ·    03:27':'Craig David     ·     125.4 BPM     ·     03:27',180,110,13,'#d3daef',550)
   for(const l of [-1,0,1]){
-   if(!multi&&l!==0)continue
+   if(!selected&&!multi&&l!==0)continue
    const x=180+l*103,y=180
    const color=l===1?gold:cyan
    c.globalAlpha=.65
@@ -267,24 +271,35 @@ function makeRails(chart,links){
    const u=quiet?.36:step*step
    const cx=180+l*(32+71*u),cy=y+u*179
    c.globalAlpha=quiet?.9:Math.min(1,step*5,(1-step)*6)
-   if(l)notes.draw(c,l===1?4:3,cx,cy,.49+.33*u,color,.6,quiet)
+   if(l&&selected)rescue.kitten(c,cx,cy,.75+.4*u,l>0?1:0)
+   else if(l)notes.draw(c,l===1?4:3,cx,cy,.49+.33*u,color,.6,quiet)
    c.globalAlpha=1
    poly([[x-32,358],[x+32,358]],color,2+bump)
   }
   cat.pace(0,beatTime,0,0)
   cat.draw(c,180,344,t,1.27,false,urban,!quiet)
-  btn(24,378,152,40,multi?cyan:ink,multi?cyan:'#45506e')
-  btn(184,378,152,40,multi?ink:cyan,multi?'#45506e':cyan)
-  title('三轨分岔',100,404,16,multi?ink:white)
-  title('经典单轨',260,404,16,multi?white:ink)
+  const active=selected?0:multi?1:2
+  for(let i=0;i<3;i++){
+   btn(24+i*106,378,100,40,i===active?cyan:ink,i===active?cyan:'#45506e')
+   title(['夜航救援','三轨分岔','经典单轨'][i],74+i*106,403,14,i===active?ink:white)
+  }
+  if(selected){
+   title('跟拍充能  ·  飞行接猫  ·  护送回家',180,444,15,white)
+   title('左右拖动躲雷云，上滑跨轨救援',180,469,13,cyan)
+   btn(24,483,178,32,ink,'#4a577e')
+   title('猫舍 '+rescue.count()+'/6   ·   '+(rescue.companion()||'选择搭档')+'  ›',113,504,13,gold)
+   btn(211,483,125,32,ink,'#4a577e')
+   title('单站速救  46s',273,504,13,cyan)
+  }else{
   title(multi?'左右换轨，上下原轨。双箭头只选一边。':'单指随处滑动，箭头中心到线时转向。',180,446,14,white)
   if(multi){
    title('←  3 命中  +25% 星光',99,474,13,cyan)
    title('3 Perfect  +2500  →',261,474,13,gold)
   }else title('连滑时跟着点亮的箭头画圈，无需抬手',180,474,13,cyan)
   title(best?'个人最佳   '+best+' 分':multi?'8 拍内点亮三轨   +800 分':'困难   ·   '+a.length+' 个音符',180,505,13,'#bfcae0',500)
+  }
   btn(24,524,193,53,cyan,cyan)
-  title('开始挑战   ›',120,558,19,ink)
+  title(selected?'整曲救援   ›':'开始挑战   ›',120,558,19,ink)
   btn(225,524,111,53,'#321e45','#ff97d8')
   title('Boss 战',280,557,17,'#ffb9e1')
   title('自动演示',94,611,14,white)

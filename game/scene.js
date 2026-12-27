@@ -27,6 +27,8 @@ if(hard)for(let i=0;i<chart.notes.length;i++){
 }
 const rails=(typeof module!=='undefined'?require('./rails.js'):makeRails)(chart,links)
 const hasHome=chart.audio==='full/insomnia.mp3'
+const rescue=hasHome?(typeof module!=='undefined'?require('./rescue.js'):createRescue)(chart,storage,sound):null
+let album=false,selected=hasHome,trip=null,flying=false,keepMulti=true
 let lobby=hasHome
 const bestKey=()=> 'cloudcat.best.insomnia.'+(multi?'rails':'solo')
 const scoreCache={}
@@ -39,10 +41,19 @@ function best(){
 }
 function homeAction(x,y){
  if(panel||!lobby||!hasHome)return ''
- if(y>=372&&y<=425){setMulti(x<180);return 'handled'}
- if(y>=516&&y<=582)return x<221?'start':'boss'
+ if(album){album=rescue.choose(x,y);return 'handled'}
+ if(selected&&y>=479&&y<520){
+  if(x>205)return 'short'
+  album=true;return 'handled'
+ }
+ if(y>=372&&y<=425){
+  selected=x<130
+  if(!selected)setMulti(x<230)
+  return 'handled'
+ }
+ if(y>=516&&y<=582)return x<221?(selected?'rescue':'start'):'boss'
  if(y>582){
-  if(x<180)return 'auto'
+  if(x<180)return selected?'tour':'auto'
   lobby=false;return 'handled'
  }
  return 'handled'
@@ -50,6 +61,7 @@ function homeAction(x,y){
 let multi=true,modeKey='cloudcat.rails.v1'
 try{multi=storage.get(modeKey)!=='solo'}catch(e){}
 function setMulti(v){
+ selected=false
  multi=!!v
  try{storage.set(modeKey,multi?'multi':'solo')}catch(e){}
  return multi
@@ -171,10 +183,11 @@ function finish(){
  if(cat.track)cat.track(null)
  finished=true
  clearRush()
- if(!battle)update(Infinity)
+ if(!battle&&!trip)update(Infinity)
  learnRun()
  if(!auto){
-  if(hasHome&&!hunt&&!battle&&run.score>best())try{storage.set(bestKey(),run.score);scoreCache[bestKey()]=run.score}catch(e){}
+  if(trip)trip.finish()
+  if(hasHome&&!trip&&!hunt&&!battle&&run.score>best())try{storage.set(bestKey(),run.score);scoreCache[bestKey()]=run.score}catch(e){}
   try{const counts=readBag(true).map((n,i)=>n+run.items[i])
   storage.set(key(),JSON.stringify(counts));saved=true}catch(e){saved=false}
  }
@@ -244,7 +257,7 @@ try{camera=storage.get(cameraKey)!=='off'}catch(e){}
 function menu(x,y,t){
  if(hasHome&&!panel&&!lobby&&previewEnd<=t&&y>597){lobby=true;return true}
  if(panel){
-  if(y>=416&&y<=487){if(panel==='result')lobby=hasHome;panel='';touch=null;hunt=null;battle=null}
+  if(y>=416&&y<=487){if(panel==='result')lobby=hasHome;if(trip){trip=null;multi=keepMulti}panel='';touch=null;hunt=null;battle=null}
   return true
  }
  if(previewEnd>t){
@@ -287,7 +300,8 @@ function menu(x,y,t){
  return false
 }
 function trigger(name,t,g='',offset=0){
- if(multi&&g&&!finished&&chart.notes[index])rails.hit(index,name,g,t,run)
+ if(multi&&g&&!finished&&chart.notes[index])rails.hit(index,name,g,t,run,trip)
+ if(trip&&g&&!finished)trip.hit(index,name,g,t,run)
  if(battle&&g&&!finished)battle.resolve(index,g,t,pickup.anchor(cat.pose(t)))
  delta=auto||!g||name==='MISS'?null:Math.round(offset);const next=chart.notes[index+1]
  if(name!=='MISS'||!g)cat.play(name,t,g&&next?Math.max(180,next.time-t):Infinity)
@@ -314,7 +328,10 @@ function clearRush(){
  cueIndex=0
  if(sound&&sound.stopRush)sound.stopRush()
 }
-function reset(a,sync){
+function reset(a,sync,adventure=false){
+ if(trip)multi=keepMulti
+ trip=adventure?rescue:null;flying=false
+ if(trip){keepMulti=multi;multi=true;trip.start(a,adventure==='short')}
  rails.reset()
  if(cat.track)cat.track(multi&&sync?t=>rails.offset(t):null)
  battle=null;hunt=null;calibration=sync||null
@@ -323,6 +340,17 @@ function reset(a,sync){
  errors.length=0;trace.count=trace.best=trace.complete=0;trace.at=-Infinity;trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;parcels.length=0;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
  if(hunt)return advanceHunt(t)
+ if(trip&&!finished){
+  if(trip.shortEnd(t))return
+  trip.update(t,run)
+  const active=trip.where(t)>=0
+  if(flying!==active){
+   flying=active
+   if(cat.track)cat.track(active?null:u=>rails.offset(u))
+   if(touch){const x=touch.px,y=touch.py;touch=swipeTools.startSwipe(x,y,t);trip.pointer(x,y,t,true)}
+   trace.count=0;stray=false;last=-999;grade='';cat.play('RUN',t);parcels.length=0;pickup.clear()
+  }
+ }
  if(battle&&!finished&&battle.b.mode==='ready')shiftPulse()
  if(battle&&!finished)battle.feedback(t,combatFeedback)
  if(battle&&battle.hold(t)){
@@ -335,6 +363,7 @@ function update(t){
   if(sound&&late<(name==='WIND'?70:90))sound.play(name,late)
  }
  while(index<chart.notes.length){
+ if(trip&&trip.omitted(index)){index++;continue}
  const n=chart.notes[index]
  // Give a delayed swipe time to arrive without expiring an unadjusted key input early.
  const wait=touch?Math.max(0,bias[turnHeld()?1:0]):0
@@ -352,6 +381,8 @@ function input(dir,t,live,finger=false){
   if(dir==='LEFT'||dir==='RIGHT')steer(180+100*(hunt.lane-1+(dir==='LEFT'?-1:1)),t)
   return
  }
+ if(trip&&live&&trip.shortEnd(t))return
+ if(trip&&live&&trip.where(t)>=0){trip.input(dir,t);return}
  if(panel||battle&&battle.b.mode!=='play')return
  if(!live)return trigger(dir,t)
  if(auto)return
@@ -377,11 +408,12 @@ function input(dir,t,live,finger=false){
  else chain=0
  index++
 }
-function down(x,y,t){if(hunt&&!finished){hunt.drag=true;steer(x,t);return}trace.count=0;touch=swipeTools.startSwipe(x,y,t)}
-function release(){if(hunt)hunt.drag=false;touch=null;trace.count=0}
+function down(x,y,t){if(trip&&trip.where(t)>=0)trip.pointer(x,y,t,true);if(hunt&&!finished){hunt.drag=true;steer(x,t);return}trace.count=0;touch=swipeTools.startSwipe(x,y,t)}
+function release(){if(trip)trip.release();if(hunt)hunt.drag=false;touch=null;trace.count=0}
 function move(x,y,t,live){
  if(hunt&&live&&hunt.drag)return steer(x,t)
  if(!touch)return
+ if(trip&&live&&trip.where(t)>=0){touch.px=x;touch.py=y;trip.pointer(x,y,t,false);return}
  const linked=live&&turnHeld()
  const hit=swipeTools.trackSwipe(touch,x,y,t,linked)
  if(hit)input(hit.dir,hit.at,live,true)
@@ -752,10 +784,13 @@ function draw(t,live){
  }
  if(hasHome&&lobby&&!live&&!panel){
   if(cat.track)cat.track(null)
-  rails.home(c,t,{urban,cat,notes,multi,quiet:urban&&!cityFX,best:best(),text})
+  if(album){rescue.album(c,{rect,box,text});return}
+  rails.home(c,t,{urban,cat,notes,multi,selected,rescue,quiet:urban&&!cityFX,best:best(),text})
   return
  }
- if(!battle||!live)banner(battle?'夜翼挑战':hunt&&panel?'星轨寻宝':power?'✦ 星光共鸣 ✦':chart.insomnia?chart.title:hard?'霓虹跃迁 · 困难':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
+ if(trip&&panel==='result'){trip.result(c,{text,box,rect,run});return}
+ if(trip&&live&&flying){trip.draw(c,t,{text,box,rect,cat,urban,quiet:urban&&!cityFX,run});return}
+ if(!trip&&(!battle||!live))banner(battle?'夜翼挑战':hunt&&panel?'星轨寻宝':power?'✦ 星光共鸣 ✦':chart.insomnia?chart.title:hard?'霓虹跃迁 · 困难':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
  function box(x,y,w,h,fill,border='#fff3cf'){
   if(urban){
    const active=fill==='#a53766'||fill==='#834986'||fill==='#90508c'
@@ -815,7 +850,9 @@ function draw(t,live){
   for(let l=0;l<3;l++)banner(['左','中','右'][l],80+100*l,622,16,h.lane===l?'#fff19a':'#fff')
   return
  }
- if(battle&&live){
+ if(trip&&live){
+  trip.draw(c,t,{text,box,rect,cat,urban,quiet:urban&&!cityFX,run})
+ }else if(battle&&live){
   if(battle.b.mode==='pick'){battle.overlay(c,box,text,rect);return}
   battle.hud(c,t,box,text,rect,urban&&!cityFX,run)
  }else if(urban&&(live||power)){
@@ -875,7 +912,7 @@ function draw(t,live){
  }
  const lineY=422
  const tri=multi&&live
- const railUI=tri?{urban,line:lineY,notes,colors:urban?cityTones:tones,quiet:urban&&!cityFX,
+ const railUI=tri?{urban,trip,line:lineY,notes,colors:urban?cityTones:tones,quiet:urban&&!cityFX,
    marked:battle&&battle.b.hp&&battle.marked,text,linked:links,traceAt:trace.at,delta,age:t-last,
    route:links[index]||routes.find(r=>t>=r.first-1020&&t<r.first)}:null
  if(tri){rails.draw(c,t,index,railUI,false)}else{
@@ -1334,7 +1371,7 @@ function draw(t,live){
  }
  if(tri){
   const status=rails.stats()
-  banner('三星连线 ×'+status.rings+'    ·    分岔达成 '+status.won+'/'+status.choices,180,624,13)
+  banner(trip?'夜航救援    ·    '+run.score+' 分':'三星连线 ×'+status.rings+'    ·    分岔达成 '+status.won+'/'+status.choices,180,624,13)
  }else if(!power)banner(!live&&hasHome&&!panel?'‹  返回首页':pose.rig>.5&&pose.row===0?"冲刺":label[pose.row],180,622,14)
  if(battle&&live)battle.effects(c,t,urban&&!cityFX,pickup.anchor(pose),tri)
  if(tri)rails.draw(c,t,index,railUI,true)
@@ -1370,7 +1407,7 @@ function draw(t,live){
  }
 
 }
-return {homeAction,inLobby:()=>!!(lobby&&!panel),showHome:()=>{lobby=hasHome},settings:()=>{lobby=false},setMulti,multi:()=>multi,challenge,battleTap,battleState:()=>battle&&battle.b,defeated:()=>battle&&!battle.b.shield,treasure,huntOver:t=>!!hunt&&t>=32*beatMs,learnRun,precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,rail:multi?rails.stats():null,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
+return {homeAction,inLobby:()=>!!(lobby&&!panel),shortEnd:t=>!!trip&&trip.shortEnd(t),showHome:()=>{album=false;lobby=hasHome},settings:()=>{album=false;lobby=false},setMulti,multi:()=>multi,challenge,battleTap,battleState:()=>battle&&battle.b,defeated:()=>battle&&!battle.b.shield,treasure,huntOver:t=>!!hunt&&t>=32*beatMs,learnRun,precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,rescue:trip?trip.stats():null,rail:multi?rails.stats():null,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
 }
 if(typeof module!=='undefined')module.exports=scene
 

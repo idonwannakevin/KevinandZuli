@@ -56,9 +56,9 @@ wx.onTouchStart(e=>{if(!ready||loadingFull||e.touches.length!==1)return
  if(!live){
   const action=s.homeAction(x,y)
   if(action==='handled')return
-  if(action==='start'||action==='auto'){
-   s.reset(action==='auto',sync);sync.reset();audio.seek(0);audio.play();live=true
-   if(action==='start')s.down(x,y,time(e))
+  if(['start','auto','rescue','tour','short'].includes(action)){
+   s.reset(action==='auto'||action==='tour',sync,action==='short'?'short':action==='rescue'||action==='tour');sync.reset();audio.seek(0);audio.play();live=true
+   if(action==='start'||action==='rescue'||action==='short')s.down(x,y,time(e))
    return
   }
   if(action==='boss'){x=170;y=458}
@@ -99,7 +99,7 @@ function finish(){sync.cancel();live=false;s.reset(false)}
 audio.onEnded(()=>{if(live){live=false;s.finish()}});audio.onError(finish);wx.onHide(()=>{audio.stop();finish()})
 img.onload=()=>{ready=true;function frame(){
  if(sync.active()){sync.draw();requestAnimationFrame(frame);return}
- let t=time();if(live){s.update(t);if(s.defeated()||s.huntOver(t)){live=false;audio.stop();s.finish()}}s.draw(t,live)
+ let t=time();if(live){s.update(t);if(s.shortEnd(t)||s.defeated()||s.huntOver(t)){live=false;audio.stop();s.finish()}}s.draw(t,live)
  if(!live&&!s.inLobby()&&s.idle(t)){const c=canvas.getContext('2d');c.fillStyle='#254054';c.fillRect(124,133,112,28);c.fillStyle='white';c.font='bold 14px sans-serif';c.textAlign='center';c.fillText(enabled?'音效 · 开':'音效 · 关',180,152)}
  requestAnimationFrame(frame)
 }frame()}
