@@ -1,0 +1,201 @@
+<!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>云团夜航 · Insomnia</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at center top,#152039 0,#080b19 62%);color:#c5d7e6;text-align:center;min-height:100dvh;font:14px system-ui,sans-serif}
+main{width:min(96vw,440px);margin:auto;padding:10px 0 26px}
+canvas{display:block;margin:auto;width:min(94vw,46dvh,428px);aspect-ratio:9/16;touch-action:none;outline:1px solid #324762;border-radius:16px;box-shadow:0 24px 62px #0005;user-select:none;-webkit-tap-highlight-color:transparent}
+nav{display:flex;gap:5px;margin:8px auto}
+button,a,summary{border:0;color:#c0f3f3;font:600 13px system-ui,sans-serif;background:#19233e;cursor:pointer;border-radius:9px;padding:10px 3px;flex:1;text-decoration:none}
+button:hover,button:active,summary:hover{background:#22395a}
+p{margin:10px 0 7px;color:#b9c9df;font-size:12px}
+summary{list-style:none;color:#9cadc8;background:none;font-weight:500}
+summary::-webkit-details-marker{display:none}
+details[open] summary{color:#83efef}
+details{padding:0 6px}
+small{display:block;margin:10px;color:#92a1c7}
+small a{background:none;padding:0;font-size:12px}
+#quick{width:min(94vw,46dvh,428px)}
+#quick button:first-child{color:#8df8e5}
+body.home #quick,body.home details,body.home #tip{display:none}
+main{padding-top:max(8px,calc((100dvh - min(167.11vw,86dvh,760px)) * .34))}
+canvas{width:min(94vw,48.375dvh,428px)}
+</style>
+<main><canvas width=720 height=1280 aria-label="云团夜航音乐跑酷"></canvas>
+<p id=tip>正在加载 Insomnia…</p>
+<nav id=quick><button onclick="if(s){stopDemo();if(slot!==5)select(5);s.showHome();tip.textContent='按住屏幕任意位置，箭头中心到线时转向'}">返回首页</button><button onclick="if(s){stopDemo();s.settings()}">练习设置</button><button onclick="this.textContent=sound.toggle()?'音效 · 开':'音效 · 关'">音效 · 开</button></nav>
+<details><summary>更多玩法  ·  方向键  ·  源码下载  ﹀</summary>
+<nav><button onclick="playTrack(5)">整曲挑战</button><button onclick="playTrack(6)">30 秒试听</button><button onclick="selectBoss()">整曲 Boss</button></nav>
+<nav><button style="color:#ffb4db" onclick="fight()">Boss 战</button><button onclick="start(false,false,true)">寻宝</button><button style="background:#79f4e3;color:#121330" onclick="shortRun(false)">连滑试打</button><button onclick="shortRun(true)">连滑示范</button></nav>
+<nav><button data-d=LEFT>← 左闪</button><button data-d=UP>↑ 跳跃</button><button data-d=DOWN>↓ 滑铲</button><button data-d=RIGHT>→ 右闪</button><button data-d=MISS>失误</button></nav>
+<nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip?v=51">下载源码</a></nav>
+<nav><button onclick="previewHit(false)">PERFECT</button><button onclick="previewHit(true)">PERFECT+</button></nav>
+<nav><button onclick="practiceSong()">鼓点练习</button><button onclick="recording.click()">导入原曲</button><button id=saveMap onclick="saveSong()">导出谱面</button></nav>
+<input hidden id=recording type=file accept="audio/*,.mp3,.m4a,.wav">
+<small><a href="https://music.apple.com/gb/album/insomnia/1209606459?i=1209606737" target="_blank" rel="noopener">Craig David · Insomnia ↗ Apple Music 试听</a> · 鼓点练习为自制伴奏</small>
+
+<small>happy tune · syncopika · CC BY 3.0 · <a href="说明.txt">署名与说明</a></small></details></main>
+<script src=insomnia.js?v=51></script><script src=timing.js?v=51></script><script src=themes.js?v=51></script><script src=sound.js?v=51></script><script src=cat.js?v=51></script><script src=boss.js?v=51></script><script src=rescue.js?v=51></script><script src=rails.js?v=51></script><script src=hub.js?v=51></script><script src=scene.js?v=51></script><script>
+const cv=document.querySelector('canvas'),img=new Image(),nativeAudio=new Audio()
+let music=nativeAudio
+function playTrack(i){
+ if(!s)return
+ stopDemo();if(slot!==i)select(i);start(false)
+ tip.textContent=i===6?'Apple Music · 30 秒原曲试听 · 首个箭头在第 2 秒':'音乐开始后，箭头中心到线时转向'
+}
+function selectBoss(){if(s){stopDemo();if(slot!==5)select(5);fight()}}
+const nightSkin=new Image();nightSkin.src="cat-night.png?v=51"
+const city=new Image();city.src="city.jpg?v=51"
+const bg=new Image();bg.src='day.jpg'
+const night=new Image();night.src='night.jpg'
+const sound=createSound(null,music)
+document.addEventListener('pointerdown',sound.unlock)
+document.addEventListener('keydown',sound.unlock)
+let sync,notes,s,live=false,demoIndex=0
+function previewHit(plus){
+ if(!s||sync.active())return
+ if(live)stopDemo()
+ s.settings();s.trigger(['UP','LEFT','DOWN','RIGHT'][demoIndex++%4],time(),plus?'PERFECT+':'PERFECT')
+}
+let excerpt=false,showcase=false
+function shortRun(auto){
+ if(!s)return
+ stopDemo();select(2,true);showcase=auto;start(auto,true)
+ tip.textContent='先向左逆时针，再向上顺时针 · 白点到角时转向'
+}
+function fight(){
+ if(!s)return
+ stopDemo()
+ music.currentTime=0;sync.reset()
+ s.challenge(sync,{pause:()=>music.pause(),resume:()=>{sync.reset();music.play().catch(()=>{stopDemo();tip.textContent='音乐播放失败，请重新挑战'})}})
+ live=true;tip.textContent='选技能开战 · 标星音符照常滑，Perfect 蓄力反击'
+}
+function ageOf(e){return e?performance.now()-e.timeStamp:0}
+function time(e){return live?sync.time(ageOf(e))+(excerpt?51100:0):performance.now()}
+function start(auto,short=false,hunt=false,trip=false){if(!s)return;tip.textContent=s.multi()?'三轨 · 左右换轨，上下原轨，双箭头任选':'经典 · 箭头中心到线时转向';if(excerpt&&!short)stopDemo();sync.cancel();music.currentTime=0;sync.reset();if(hunt){s.treasure();tip.textContent='按住左右拖动选道 · 金标双份，同款三连额外奖励四件'}else s.reset(auto,sync,trip);if(trip)tip.textContent="全程不松手，箭头到线时转向。左右躲雷，金色 ↑ 接猫。";live=true;music.play().catch(()=>{stopDemo();tip.textContent='音频加载失败，请重新点击'})}
+function stopDemo(){sync?.cancel();music.pause();live=false;if(excerpt)select(2);s.reset(false);tip.textContent="按住滑动，箭头中心到线时转向。"}
+nativeAudio.onended=()=>{
+ if(!live)return
+ if(excerpt){
+  const r=s.stats(),accuracy=s.precision(),learning=s.learnRun();stopDemo()
+  tip.textContent=showcase?'示范结束 · 点「连滑试打」亲自试一遍':'命中 '+r.total+'/14　完整连滑 '+r.linked+'/2　最长 '+r.longest+' 连'+(accuracy?' ｜ '+accuracy:'')+' · '+learning
+ }else{live=false;s.finish();tip.textContent="本局结束 · 返回练习可重新挑战"}
+}
+function frame(){document.body.classList.toggle("home",!live&&s.inLobby()&&!sync.active());if(sync.active()){sync.draw();requestAnimationFrame(frame);return}const t=time();if(live){s.update(t);if(s.shortEnd(t)){live=false;music.pause();s.finish();tip.textContent='单站结束 · 可在猫舍邀请搭档'}else if(s.defeated()){live=false;music.pause();s.finish();tip.textContent="护盾耗尽，返回练习再战"}else if(s.huntOver(t)){live=false;music.pause();s.finish();tip.textContent="寻宝结束 · 返回练习可重新抽取路线"}}s.draw(t,live);requestAnimationFrame(frame)}
+let fullSource,maps,slot=0,localAudio,loadingSong=false
+const recording=document.getElementById('recording')
+function practiceSong(){
+ if(!s)return
+ stopDemo();select(3);start(false)
+ tip.textContent='Insomnia · 30 秒自制节拍伴奏 · 先听四拍'
+}
+recording.onchange=async()=>{
+ const file=recording.files[0];recording.value=''
+ if(!file||!s||loadingSong)return
+ loadingSong=true
+ stopDemo();tip.textContent='正在本机分析底鼓和前奏…'
+ try{
+  const ctx=new OfflineAudioContext(1,1,12000)
+  const buffer=await ctx.decodeAudioData(await file.arrayBuffer())
+  const {bpm,origin}=insomniaFit(buffer.getChannelData(0),buffer.sampleRate)
+  const chart=insomniaChart(Math.round(buffer.duration*1000),bpm,origin,'insomnia.'+file.name.split('.').pop().toLowerCase())
+  stopDemo()
+  if(localAudio)URL.revokeObjectURL(localAudio)
+  localAudio=URL.createObjectURL(file)
+  maps[4]=chart;select(4)
+  tip.textContent='本地 Insomnia · '+bpm+' BPM · '+chart.notes.length+' 音符 · 点手动试拍或 Boss 战'
+ }catch(e){tip.textContent=e.name==='Error'?e.message:'无法解码，请选择 MP3 或 WAV 文件'}
+ finally{loadingSong=false}
+}
+async function saveSong(){
+ const chart=maps[4]||await fetch('insomnia.json?v=51').then(r=>r.json())
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob(['module.exports='+JSON.stringify(chart)],{type:'text/javascript'}))
+ a.download='recording.js';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+ tip.textContent=maps[4]?'已导出本地录音对应的整谱':'已导出整曲鼓点校准版谱面'
+}
+function select(i,short=false,choice=null){
+ excerpt=short
+ slot=i
+ const map=choice?{...(i===5&&!choice.hard?normalMix(maps[i]):i===1&&choice.hard?sunnyMix(maps[i]):maps[i]),hub:true}:short?{...maps[2],audio:'trace.mp3',notes:maps[2].notes.filter(n=>n.time>=52500&&n.time<56250)}:maps[i]
+ music.pause()
+ const src=i===5&&fullSource?fullSource:i===6?'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/23/05/d1/2305d1e7-e3d8-4215-5c5f-6367a26b4b54/mzaf_15904095777847061883.plus.aac.p.m4a':i===4?localAudio:map.audio+'?v=51'
+ if(music.getAttribute('src')!==src)music.src=src
+ sync=timing(cv,()=>music.currentTime*1000,()=>performance.now(),map.bpm,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},()=>{music.currentTime=0;music.play().catch(()=>{sync.cancel();tip.textContent='音乐加载失败，请重试'})},()=>music.pause(),map.origin);notes=notes||createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img,map.bpm,nightSkin),bg,sound,notes,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},night,city);}
+img.onload=async()=>{
+ maps=await Promise.all(['neon.json','normal.json','hard.json'].map(file=>fetch(file+'?v=51').then(r=>r.json())))
+ maps.push(insomniaChart(),null,await fetch('insomnia.json?v=51').then(r=>r.json()),{...insomniaChart(30019,125.4,162,'sample'),title:'Insomnia · 试听'})
+ // Make restarts and Boss resumes seekable even on hosts without HTTP range requests.
+ const route=location.search.includes('sample')?6:location.search.includes('neon')?2:5
+ if(route===5){
+  const tip=document.getElementById('tip')
+  tip.textContent='正在加载 Insomnia · 3:27'
+  try{
+   const response=await fetch(maps[5].audio+'?v=51')
+   if(!response.ok)throw Error('audio')
+   fullSource=URL.createObjectURL(await response.blob())
+  }catch(e){fullSource=null}
+  tip.textContent='按住屏幕任意位置，箭头中心到线时转向'
+ }
+ select(route);if(slot===6)tip.textContent='点「30 秒试听」跟着原唱滑动，或点自动演示';frame()
+};img.src='cat.png?v=51'
+document.querySelectorAll('[data-d]').forEach(b=>b.onpointerdown=e=>{if(sync?.active())return;if(b.dataset.d==='MISS'&&live)return;s?.input(b.dataset.d,time(e),live)})
+onkeydown=e=>{if(!sync?.active()&&!e.repeat&&e.key.startsWith('Arrow')){e.preventDefault();s?.input(e.key.slice(5).toUpperCase(),time(e),live)}}
+cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{
+ if(e.isPrimary){
+  if(e.type==='pointerup'&&live&&cv.hasPointerCapture(e.pointerId)){
+   const r=cv.getBoundingClientRect()
+   s.move((e.clientX-r.left)*360/r.width,(e.clientY-r.top)*640/r.height,time(e),true)
+  }
+  s?.release();sync?.release()
+ }
+}
+cv.onpointerdown=e=>{
+ if(!e.isPrimary)return
+ const x=e.offsetX*360/cv.clientWidth,y=e.offsetY*640/cv.clientHeight
+ if(!sync)return
+ if(sync.active()){cv.setPointerCapture(e.pointerId);sync.pointer(x,y);return}
+ if(live){
+  const action=s.battleTap(x,y)
+  if(action==='quit')stopDemo()
+  else if(action&&s.battleState().mode==='play'){cv.setPointerCapture(e.pointerId);s.down(x,y,time(e))}
+  if(action)return
+ }
+ if(!live){
+  let action=s?.homeAction(x,y,time(e))
+  if(action&&typeof action==='object'){
+   const cfg=action
+   select(cfg.song===0?5:cfg.song===2?1:cfg.hard?2:0,false,cfg)
+   s.setMulti(cfg.multi);action=cfg.action
+  }
+  if(['start','auto','rescue','tour','short'].includes(action)){
+   start(action==='auto'||action==='tour',false,false,action==='short'?'short':action==='rescue'||action==='tour')
+   if(action==='start'||action==='rescue'||action==='short'){cv.setPointerCapture(e.pointerId);s.down(x,y,time(e))}
+   return
+  }
+  if(action==='boss'){fight();return}
+  if(action||s?.menu(x,y,time())){
+   if(s.inLobby())tip.textContent='按住屏幕任意位置，箭头中心到线时转向'
+   return
+  }
+ }
+ if(!live&&s.canStart(time())&&x>=108&&x<=233&&y>=437&&y<=482){fight();return}
+ if(!live&&s.canStart(time())&&y>=437&&y<=482&&x>=234&&x<=352){start(false,false,true);return}
+ if(!live&&s.canStart(time())&&y>=175&&y<=225&&x>=16&&x<=344){
+  if(x<=218)select(slot===1?2:slot===3?5:slot===5&&maps[4]?4:slot>=3?1:3)
+  else if(x>=224&&slot!==1&&slot<3)select(slot===2?0:2)
+  return
+ }
+ if(!live&&s.canStart(time())&&y>=235&&y<=346&&x>=17&&x<=343){notes?.next();return}
+ if(!live&&s.idle(time())&&y>79&&y<121&&x>=129&&x<=231){sync.open();return}
+ if(!live&&s?.canStart(time())&&e.offsetY*640/cv.clientHeight<122&&e.offsetY*640/cv.clientHeight>80){start(e.offsetX<cv.clientWidth/2);return}cv.setPointerCapture(e.pointerId);s?.down(e.offsetX*360/cv.clientWidth,e.offsetY*640/cv.clientHeight,time(e))}
+cv.onpointermove=e=>{
+ if(!e.isPrimary||!cv.hasPointerCapture(e.pointerId))return
+ const b=cv.getBoundingClientRect()
+ const batch=e.getCoalescedEvents?.()
+ for(const p of batch?.length?batch:[e]){
+  const x=(p.clientX-b.left)*360/b.width,y=(p.clientY-b.top)*640/b.height
+  if(sync?.active())sync.move(x,y,ageOf(p))
+  else s?.move(x,y,time(p),live)
+ }
+}
+</script></html>
