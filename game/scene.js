@@ -28,7 +28,7 @@ if(hard)for(let i=0;i<chart.notes.length;i++){
 const rails=(typeof module!=='undefined'?require('./rails.js'):makeRails)(chart,links)
 const hasHome=chart.audio==='full/insomnia.mp3'
 const rescue=hasHome?(typeof module!=='undefined'?require('./rescue.js'):createRescue)(chart,storage,sound):null
-let album=false,selected=hasHome,trip=null,flying=false,keepMulti=true
+let album=false,selected=hasHome,trip=null,keepMulti=true
 let lobby=hasHome
 const bestKey=()=> 'cloudcat.best.insomnia.'+(multi?'rails':'solo')
 const scoreCache={}
@@ -301,12 +301,14 @@ function menu(x,y,t){
 }
 function trigger(name,t,g='',offset=0){
  if(multi&&g&&!finished&&chart.notes[index])rails.hit(index,name,g,t,run,trip)
- if(trip&&g&&!finished)trip.hit(index,name,g,t,run)
+ if(trip&&g&&!finished)trip.hit(index,name,g,t,run,rails.row(index))
  if(battle&&g&&!finished)battle.resolve(index,g,t,pickup.anchor(cat.pose(t)))
  delta=auto||!g||name==='MISS'?null:Math.round(offset);const next=chart.notes[index+1]
  if(name!=='MISS'||!g)cat.play(name,t,g&&next?Math.max(180,next.time-t):Infinity)
- hit=names.indexOf(name);last=t;grade=g;if(!urban)pickup.add(t,hit,g,notes&&notes.effect,offset,multi?rails.row(index):0)
- else if(cityFX&&rules[g]){
+ hit=names.indexOf(name);last=t;grade=g
+ const airborne=trip&&trip.wave(index)
+ if(!airborne&&!urban)pickup.add(t,hit,g,notes&&notes.effect,offset,multi?rails.row(index):0)
+ else if(!airborne&&cityFX&&rules[g]){
   if(parcels.length>=3)parcels.shift()
   parcels.push({time:t,id:hit-1,x:multi?180+95*rails.row(index):154})
  }
@@ -330,7 +332,7 @@ function clearRush(){
 }
 function reset(a,sync,adventure=false){
  if(trip)multi=keepMulti
- trip=adventure?rescue:null;flying=false
+ trip=adventure?rescue:null
  if(trip){keepMulti=multi;multi=true;trip.start(a,adventure==='short')}
  rails.reset()
  if(cat.track)cat.track(multi&&sync?t=>rails.offset(t):null)
@@ -340,17 +342,7 @@ function reset(a,sync,adventure=false){
  errors.length=0;trace.count=trace.best=trace.complete=0;trace.at=-Infinity;trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;parcels.length=0;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
  if(hunt)return advanceHunt(t)
- if(trip&&!finished){
-  if(trip.shortEnd(t))return
-  trip.update(t,run)
-  const active=trip.where(t)>=0
-  if(flying!==active){
-   flying=active
-   if(cat.track)cat.track(active?null:u=>rails.offset(u))
-   if(touch){const x=touch.px,y=touch.py;touch=swipeTools.startSwipe(x,y,t);trip.pointer(x,y,t,true)}
-   trace.count=0;stray=false;last=-999;grade='';cat.play('RUN',t);parcels.length=0;pickup.clear()
-  }
- }
+ if(trip&&!finished&&trip.shortEnd(t))return
  if(battle&&!finished&&battle.b.mode==='ready')shiftPulse()
  if(battle&&!finished)battle.feedback(t,combatFeedback)
  if(battle&&battle.hold(t)){
@@ -363,7 +355,6 @@ function update(t){
   if(sound&&late<(name==='WIND'?70:90))sound.play(name,late)
  }
  while(index<chart.notes.length){
- if(trip&&trip.omitted(index)){index++;continue}
  const n=chart.notes[index]
  // Give a delayed swipe time to arrive without expiring an unadjusted key input early.
  const wait=touch?Math.max(0,bias[turnHeld()?1:0]):0
@@ -382,7 +373,6 @@ function input(dir,t,live,finger=false){
   return
  }
  if(trip&&live&&trip.shortEnd(t))return
- if(trip&&live&&trip.where(t)>=0){trip.input(dir,t);return}
  if(panel||battle&&battle.b.mode!=='play')return
  if(!live)return trigger(dir,t)
  if(auto)return
@@ -408,12 +398,11 @@ function input(dir,t,live,finger=false){
  else chain=0
  index++
 }
-function down(x,y,t){if(trip&&trip.where(t)>=0)trip.pointer(x,y,t,true);if(hunt&&!finished){hunt.drag=true;steer(x,t);return}trace.count=0;touch=swipeTools.startSwipe(x,y,t)}
-function release(){if(trip)trip.release();if(hunt)hunt.drag=false;touch=null;trace.count=0}
+function down(x,y,t){if(hunt&&!finished){hunt.drag=true;steer(x,t);return}trace.count=0;touch=swipeTools.startSwipe(x,y,t)}
+function release(){if(hunt)hunt.drag=false;touch=null;trace.count=0}
 function move(x,y,t,live){
  if(hunt&&live&&hunt.drag)return steer(x,t)
  if(!touch)return
- if(trip&&live&&trip.where(t)>=0){touch.px=x;touch.py=y;trip.pointer(x,y,t,false);return}
  const linked=live&&turnHeld()
  const hit=swipeTools.trackSwipe(touch,x,y,t,linked)
  if(hit)input(hit.dir,hit.at,live,true)
@@ -789,7 +778,6 @@ function draw(t,live){
   return
  }
  if(trip&&panel==='result'){trip.result(c,{text,box,rect,run});return}
- if(trip&&live&&flying){trip.draw(c,t,{text,box,rect,cat,urban,quiet:urban&&!cityFX,run});return}
  if(!trip&&(!battle||!live))banner(battle?'夜翼挑战':hunt&&panel?'星轨寻宝':power?'✦ 星光共鸣 ✦':chart.insomnia?chart.title:hard?'霓虹跃迁 · 困难':chart.bpm===128?'霓虹跃迁':'晴空小步',180,47,22,'#fff5c9')
  function box(x,y,w,h,fill,border='#fff3cf'){
   if(urban){
@@ -1318,7 +1306,9 @@ function draw(t,live){
   }
   c.restore()
  }
- cat.draw(c,180,594,t,1,power,urban,urban&&cityFX)
+ const rise=trip&&live?trip.wings(c,t,pose,urban&&!cityFX):0
+ cat.draw(c,180,594-rise,t,1,power,urban,urban&&cityFX)
+ if(trip&&live)trip.caught(c,t,pose,urban&&!cityFX)
  // Carry the actual collected item to the current pack, including during dodges.
  if(urban&&cityFX&&!panel&&notes&&notes.icon){
   const [x,y]=pickup.anchor(pose)

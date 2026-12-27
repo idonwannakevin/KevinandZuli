@@ -19,7 +19,7 @@ function createNotes(createImage, map){
  load()
  function next(){selected=(selected+1)%themes.length;load()}
  // The arrow centre is the timing anchor. The collectible stays secondary.
- function draw(c,id,x,y,scale,color,focus=0,quiet=false){
+ function draw(c,id,x,y,scale,color,focus=0,quiet=false,rescue=null,wave=null){
   const theme=themes[selected],img=cache[theme.id]
   c.save();c.translate(x,y);c.scale(scale,scale)
   function pill(w,h,r,col){
@@ -37,14 +37,15 @@ function createNotes(createImage, map){
    c.globalAlpha=alpha
   }
   pill(43,21,14,ink);pill(40.5,18.5,12,color)
-  if(theme.ready&&!quiet){
+  if(rescue)rescue.kitten(c,-26,1,.64,wave.cat)
+  else if(theme.ready&&!quiet){
    const cell=img.width/4
    c.imageSmoothingEnabled=true
    c.drawImage(img,cell*(id-1),0,cell,img.height,-38,-15,23,30)
   }
   c.fillStyle='#35315c66'
   c.fillRect(20,-1.5,15,3)
-  if(quiet)c.fillRect(-35,-1.5,15,3)
+  if(quiet&&!rescue)c.fillRect(-35,-1.5,15,3)
   c.rotate([0,0,Math.PI,-Math.PI/2,Math.PI/2][id])
   c.lineWidth=6.5+focus;c.lineCap='round';c.lineJoin='round';c.strokeStyle=ink
   c.beginPath();c.moveTo(0,11);c.lineTo(0,-11)

@@ -12,33 +12,87 @@ function createRescue(chart,storage,sound){
  if(profile.buddy>6||!(profile.seen&(1<<(profile.buddy-1))))profile.buddy=0
  const count=()=>names.filter((_,i)=>profile.seen&(1<<i)).length
  const offer=i=>[5,133,286].indexOf(i)
- const omitted=i=>i>=24&&i<48||i>=144&&i<168||i>=298&&i<322
- const where=t=>starts.findIndex(b=>t>=clock(b)&&t<clock(b+29))
- let st,waves,slot,auto,from,at,drag,lock,prior,lastMsg,until,committed,wonMask,capture
+ const first=[24,144,298]
+ const station=i=>first.findIndex(j=>i>=j&&i<j+24)
+ const clamp=v=>Math.min(1,Math.max(0,v))
+ function lift(t){
+  const b=(t-chart.origin)/beat
+  for(const a of starts)if(b>=a-2&&b<a+32){
+   const u=clamp(Math.min((b-a+2)/2,(a+32-b)/1.6))
+   return u*u*(3-2*u)
+  }
+  return 0
+ }
+ let burst,st,waves,auto,lastMsg,until,committed,wonMask,capture
  function start(demo,short=false,seed=Math.floor(Math.random()*4294967296)){
   st={short,buddy:profile.buddy,limit:profile.buddy===1?4:3,need:profile.buddy===4?12:16,stage:-1,beatHits:0,charge:0,fuel:0,saved:[],cargo:[],gear:[],shield:0,magnet:0,
       strikes:0,pulls:0,missed:0,score:0,seed,settled:false}
-  slot=0;from=0;at=-999;prior=-1;drag=null;lock=-1;auto=demo;until=0;capture=null;wonMask=0;committed=false
+  burst=null;auto=demo;until=0;capture=null;wonMask=0;committed=false
+  st.flightHits=st.flightPerfect=st.dodges=st.catches=0
   waves=[]
   function rand(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed*n/4294967296)}
   const offset=rand(6)
   for(let k=0;k<3;k++){
-   let pos=0,n=0
-   const cats=[[1,4,7,10],[1,3,7,10],[0,4,7,11]][k]
-   for(let j=0;j<12;j++){
-    const cat=cats.includes(j)
-    const step=rand(3)
-    pos=pos===0?(rand(2)?1:-1):step===0&&j>0?pos:0
-    const bad=[-1,0,1].filter(l=>l!==pos)
-    const storm=bad[rand(2)]
-    waves.push({k,j,t:clock(starts[k]+4+j*2),safe:pos,storm,
-     double:k>0&&!cat&&(j===5||j===9||k===2&&j===2),
-     cat:cat?(offset+4*k+n++)%6:-1})
+   // Keep the chart's exact timestamps and directions. Vary which upbeats carry kittens.
+   const up=[]
+   for(let i=first[k];i<first[k]+24;i++){
+    const d=chart.notes[i].direction
+    waves[i]={k,cat:-1,storm:d==='LEFT'||d==='RIGHT'}
+    if(d==='UP')up.push(i)
+   }
+   for(let j=0;j<4;j++){
+    const a=Math.floor(up.length*j/4),b=Math.floor(up.length*(j+1)/4)
+    waves[up[a+rand(b-a)]].cat=(offset+4*k+j)%6
    }
   }
  }
+ function retry(id,i){
+  for(let j=i+2;j<first[station(i)]+24;j++){
+   if(chart.notes[j].direction==='UP'&&waves[j].cat<0){
+    waves[j].cat=id;waves[j].retry=true;return true
+   }
+  }
+  return false
+ }
+ function flightHit(i,g,t,run,lane,dir){
+  const w=waves[i],ok=g!=='MISS',perfect=g.startsWith('PERFECT')
+  if(st.stage!==w.k){
+   st.stage=w.k
+   st.shield=st.gear.filter(g=>g===1).length+Number(st.buddy===3)
+   st.magnet=st.gear.filter(g=>g===0).length+Number(st.buddy===2)
+  }
+  if(ok)st.flightHits++
+  if(perfect)st.flightPerfect++
+  if(w.storm){
+   if(ok){
+    st.dodges++
+    burst={t,x:180+95*(lane-(dir==='RIGHT'?1:-1))}
+    return
+   }
+   if(st.shield){st.shield--;say('护盾挡住雷云',t);return}
+   st.strikes++
+   if(st.charge){st.charge--;say('雷击 · 牵引 −1',t)}
+   else if(st.cargo.length)say(retry(st.cargo.pop(),i)?'失散小猫会再次出现':'遇雷 · 失散 1 只',t)
+   else say('按箭头转向躲雷',t)
+  }else if(w.cat>=0){
+   let how='接到'
+   if(!ok){
+    if(st.magnet){st.magnet--;how='磁爪接回'}
+    else if(st.charge){st.charge--;st.pulls++;how='牵引接回'}
+    else{st.missed++;say('错过小猫 · 继续跟拍',t);return}
+   }else st.catches++
+   st.cargo.push(w.cat)
+   capture={t,x:180+95*lane,id:w.cat}
+   if(!w.retry&&ok){run.score+=400;st.score+=400}
+   say(how+' '+names[w.cat]+(ok&&!w.retry?'  +400':''),t,680)
+  }else if(ok){
+   st.charge=Math.min(st.limit,st.charge+(st.buddy===5?2:1))
+   run.score+=120;st.score+=120
+  }
+ }
  const say=(s,t,life=810)=>{lastMsg=s;until=t+life}
- function hit(i,dir,g,t,run){
+ function hit(i,dir,g,t,run,lane){
+  if(waves[i])return flightHit(i,g,t,run,lane,dir)
   const k=offer(i)
   if(k>=0){
    st.gear[k]=dir==='RIGHT'?1:0
@@ -57,81 +111,45 @@ function createRescue(chart,storage,sound){
    }
   }
  }
- function x(t){
-  const v=Math.max(0,Math.min(1,(t-at)/128))
-  return from+(slot*102-from)*v*v*(3-2*v)
- }
- function steer(l,t){
-  l=Math.min(1,Math.max(-1,l))
-  if(l!==slot){from=x(t);slot=l;at=t}
- }
- function nextCat(t){return waves.find(w=>!w.done&&w.cat>=0&&w.t>=t-50&&w.t-t<=beat*4)}
- function input(d,t){
-  if(auto||where(t)<0)return
-  if(d==='LEFT'||d==='RIGHT')steer(slot+(d==='LEFT'?-1:1),t)
-  if(d==='UP'){
-   const target=nextCat(t)
-   if(!target||lock===target.t||!st.charge)return
-   st.charge--;lock=target.t;say('牵引锁定',t,540)
-   if(sound)sound.play('GREAT')
+ function wings(c,t,pose,quiet){
+  const v=lift(t)
+  if(!v)return 0
+  const bob=quiet?0:Math.cos((t-chart.origin)*2*Math.PI/beat)
+  const rise=v*(14+2*bob)
+  c.save();c.translate(180+pose.x,575+pose.y-rise);c.globalAlpha=v
+  for(const d of [-1,1]){
+   c.save();c.scale(d*(.4+.6*v),1)
+   c.fillStyle=ice;c.beginPath();c.moveTo(12,-15);c.lineTo(59,-28-3*bob);c.lineTo(44,-6);c.lineTo(14,0);c.fill()
+   c.fillStyle='#548cc7';c.fillRect(25,-10,18,6)
+   c.fillStyle='#7fffff99';c.fillRect(32,-4,5,14+bob*5);c.restore()
   }
+  c.restore()
+  return rise
  }
- function pointer(px,py,t,down){
-  if(down||!drag){drag={x:px,y:py};return}
-  const dx=px-drag.x,dy=py-drag.y
-  if(dy<-19&&-dy>Math.abs(dx)*1.15){input('UP',t);drag={x:px,y:py};return}
-  if(Math.abs(dx)>=23){
-   input(dx>0?'RIGHT':'LEFT',t)
-   drag={x:px,y:py}
-  }
-  if(py>drag.y)drag.y=py
- }
- function danger(w,l){return l===w.storm||w.double&&l!==w.safe}
- function update(t,run){
-  if(!Number.isFinite(t))return
-  const k=where(t)
-  if(k!==prior){
-   prior=k;drag=null;lock=-1;slot=0;from=0;at=-999;until=0
-   if(k>=0){
-    st.stage=k;st.shield=st.gear.filter(g=>g===1).length+Number(st.buddy===3);st.magnet=st.gear.filter(g=>g===0).length+Number(st.buddy===2)
-    if(st.gear[k]===1)for(const w of waves)if(w.k===k){w.safe*=-1;w.storm*=-1}
+ function caught(c,t,pose,quiet){
+  if(quiet)return
+  if(burst&&t>=burst.t&&t-burst.t<175){
+   const p=(t-burst.t)/175
+   c.save();c.globalAlpha=(1-p)*.83
+   for(const d of [-1,1]){
+    c.beginPath();c.moveTo(burst.x+d*(8+24*p),418-8*p)
+    c.lineTo(burst.x+d*(20+21*p),411-15*p)
+    c.strokeStyle=ice;c.lineWidth=3*(1-p);c.stroke()
    }
+   c.restore()
   }
-  if(k<0)return
-  for(const w of waves){
-   if(w.done||w.k!==k)continue
-   if(auto&&t>=w.t-300)steer(w.safe,t)
-   if(t<w.t)continue
-   w.done=true
-   const crash=danger(w,slot)
-   let msg=''
-   if(crash){
-    if(st.shield){st.shield--;msg='护盾挡住雷云'}
-    else if(st.charge){st.charge--;st.strikes++;msg='雷击 · 牵引 −1'}
-    else if(st.cargo.length){
-     const lost=st.cargo.pop();st.strikes++
-     const back=waves.find(v=>v.k===k&&v.j>w.j&&v.cat<0)
-     if(back){back.cat=lost;back.retry=true;msg='失散小猫再次出现'}
-     else msg='遇雷 · 失散 1 只'
-    }else{st.strikes++;msg='避开红色雷云'}
-   }
-   if(w.cat>=0){
-    const pull=lock===w.t
-    const magnet=!crash&&!pull&&slot!==w.safe&&Math.abs(slot-w.safe)===1&&st.magnet>0
-    if(slot===w.safe||pull||magnet){
-     if(magnet)st.magnet--
-     if(pull)st.pulls++
-     st.cargo.push(w.cat);capture={t:w.t,x:180+w.safe*102}
-     if(!w.retry){run.score+=400;st.score+=400}
-     msg=(msg?msg+' · ':'')+(magnet?'磁爪接到':pull?'牵引接到':'接到')+names[w.cat]
-     if(sound&&t-w.t<120)sound.play('PERFECT+')
-    }else{st.missed++;if(!msg)msg='小猫错过了'}
-   }else if(slot===w.safe){
-    st.charge=Math.min(st.limit,st.charge+(st.buddy===5?2:1));run.score+=120;st.score+=120
-    if(sound&&t-w.t<120)sound.play('GOOD')
-   }
-   if(msg)say(msg,t,740)
-  }
+  if(!capture)return
+  const u=(t-capture.t)/315
+  if(u<0||u>=1)return
+  c.save();c.globalAlpha=clamp((1-u)*4)
+  kitten(c,capture.x+(180+pose.x-capture.x)*u,422+u*(117+pose.y),.85-.4*u,capture.id)
+  c.restore()
+ }
+ function storm(c,x,y,z){
+  c.save();c.translate(x,y);c.scale(z,z)
+  c.fillStyle='#803555';c.strokeStyle=rose;c.lineWidth=2
+  c.beginPath();c.moveTo(-22,12);c.bezierCurveTo(-48,10,-35,-17,-19,-11);c.bezierCurveTo(-12,-37,16,-27,19,-10);c.bezierCurveTo(44,-13,42,15,21,12);c.closePath();c.fill();c.stroke()
+  c.fillStyle=white;c.beginPath();for(const [a,b] of [[1,-15],[-11,3],[-2,3],[-6,19],[11,-3],[3,-3],[8,-15]])c.lineTo(a,b);c.fill();c.restore()
  }
  function finish(){
   if(committed)return
@@ -159,15 +177,15 @@ function createRescue(chart,storage,sound){
   c.restore()
  }
  function draw(c,t,ui){
-  const {text,box,rect,cat,urban,quiet,run}=ui,k=where(t)
+  const {text,box,rect,cat,urban,quiet,run}=ui,k=starts.findIndex(b=>t>=clock(b)-120&&t<clock(b+32)-130)
   const label=(s,x,y,size,color=white)=>text(s,x,y,size,color)
   const stamp=(t-chart.origin)/beat,osc=Math.sin(stamp*Math.PI)
   const next=starts.find(b=>b>stamp)
   const soon=next&&next-stamp<5
-  const pickup=nextCat(t)
+
   c.save()
   box(13,13,334,95,ink)
-  label(st.short?'单站速救':'夜航救援   '+Math.max(1,st.stage+1)+' / 3',80,39,15,ice)
+  label(st.short?'单站速救':'夜航救援   '+Math.max(1,k+1,st.stage+1)+' / 3',80,39,15,ice)
   label('到家 '+st.saved.length+(st.short?'/4':'/12'),201,39,15,gold)
   label('同行 '+st.cargo.length,298,39,14)
   label('牵引',46,66,13)
@@ -176,66 +194,10 @@ function createRescue(chart,storage,sound){
   else if(st.cargo.length){
    label('送回家',158,66,12);rect(188,56,131,8,'#324464');rect(188,56,131*st.fuel/st.need,8,gold)
   }else label(run.score+' 分',252,66,14)
-  const msg=t<until?lastMsg:k>=0&&stamp>starts[k]+26?'回到跑道  ·  准备跟拍':k>=0?'左右拖动驾驶  ·  上滑牵引小猫':soon?'准备飞行  ·  左右拖动躲雷云':st.cargo.length?'命中蓄力送回家  ·  Perfect 双倍进度':'跟着箭头滑  ·  Perfect 储存牵引'
-  label(msg,180,92,13,t<until||soon?gold:white)
-  if(k<0){
-   if(st.cargo.length){
-    for(let j=0;j<Math.min(4,st.cargo.length);j++)kitten(c,29+j*23,133,.51,st.cargo[j],osc*1.3)
-   }
-   c.restore();return
-  }
-  const remain=starts[k]+32-stamp
-  const band=c.createLinearGradient(0,124,0,578)
-  band.addColorStop(0,ink+'20');band.addColorStop(.22,ink+'dc');band.addColorStop(1,ink+'c7')
-  for(const l of [-1,0,1]){
-   const x=180+l*102
-   c.fillStyle=band;c.fillRect(x-49,145,98,429)
-   c.fillStyle=slot===l?'#73ffff22':'#a2c2ff09';c.fillRect(x-48,155,96,405)
-   c.fillStyle=slot===l?ice:'#536b89';c.fillRect(x-43,485,86,3)
-  }
-  label(remain<7?'准备跟拍  '+Math.ceil(remain):'飞行区  ·  接猫，避开红色雷云',180,139,15,white)
-  for(const w of waves){
-   if(w.done||w.k!==k)continue
-   const p=1-(w.t-t)/(beat*4)
-   if(p<0)continue
-   const y=182+304*p
-   for(const l of [-1,0,1]){
-    const xx=180+l*102
-    if(danger(w,l)){
-     c.save();c.translate(xx,y);c.scale(.82+.18*p,.82+.18*p)
-     c.fillStyle='#91304e';c.strokeStyle=rose;c.lineWidth=2
-     c.beginPath();c.moveTo(-22,12);c.bezierCurveTo(-48,10,-35,-17,-19,-11);c.bezierCurveTo(-12,-37,16,-27,19,-10);c.bezierCurveTo(44,-13,42,15,21,12);c.closePath();c.fill();c.stroke()
-     c.fillStyle=white;c.beginPath();for(const [a,b] of [[1,-15],[-11,3],[-2,3],[-6,19],[11,-3],[3,-3],[8,-15]])c.lineTo(a,b);c.fill();c.restore()
-    }else if(w.safe===l){
-     if(w.cat>=0){
-      const locked=lock===w.t
-      if(locked){
-       c.beginPath();c.moveTo(180+x(t),506);c.lineTo(xx,y);c.strokeStyle=ice;c.lineWidth=2;c.stroke()
-      }
-      c.beginPath();c.arc(xx,y,27+2*p,0,Math.PI*2);c.strokeStyle=locked?ice:gold;c.lineWidth=2;c.stroke()
-      kitten(c,xx,y,1.12,w.cat)
-      if(w.retry)label('再接',xx,y+45,13,gold)
-     }else{
-      c.fillStyle=ice;c.beginPath();for(const [a,b] of [[0,-13],[4,-4],[12,0],[4,4],[0,13],[-4,4],[-12,0],[-4,-4]])c.lineTo(xx+a,y+b);c.fill()
-     }
-    }
-   }
-  }
-  cat.pace(.63,stamp,0,0)
-  c.save();c.translate(180+x(t),565+3*osc)
-  for(const side of [-1,1]){
-   c.fillStyle=ice;c.beginPath();c.moveTo(side*10,-12);c.lineTo(side*52,-33);c.lineTo(side*42,-10);c.lineTo(side*11,2);c.fill()
-   c.fillStyle='#68fcff65';c.fillRect(side*27-3,-8,6,22+osc*5)
-  }
-  c.restore()
-  cat.draw(c,180+x(t),554+3*osc,t,.85,false,urban,!quiet)
-  for(let j=0;j<st.cargo.length;j++){
-   const end=180+(j-(st.cargo.length-1)/2)*27
-   const p=!quiet&&capture&&j===st.cargo.length-1?Math.min(1,(t-capture.t)/290):1
-   if(p<1)kitten(c,capture.x+(end-capture.x)*p,486+101*p-38*Math.sin(Math.PI*p),1.11-.5*p,st.cargo[j])
-   else kitten(c,end,587,.61,st.cargo[j],osc*2)
-  }
-  label(pickup&&st.charge&&lock!==pickup.t?'↑ 上滑锁定  ·  可跨轨救援':'左右拖动换轨   ·   青星补充牵引',180,622,14,ice)
+  const landing=k>=0&&stamp>starts[k]+28
+  const msg=landing&&t>=until?'准备落地  ·  继续跟拍':k<0&&soon?'准备起飞  ·  不松手，继续跟拍':t<until?lastMsg:k>=0?'左右躲雷  ·  金色上滑接猫  ·  其余跟箭头':st.cargo.length?'命中蓄力送回家  ·  Perfect 双倍进度':'跟着箭头滑  ·  Perfect 储存牵引'
+  label(msg,180,92,13,t<until||soon||landing?gold:white)
+  for(let j=0;j<Math.min(4,st.cargo.length);j++)kitten(c,29+j*23,133,.51,st.cargo[j],quiet?0:osc*1.3)
   c.restore()
  }
  function result(c,ui){
@@ -252,7 +214,7 @@ function createRescue(chart,storage,sound){
    text(now||seen?names[i]:'?',x,y+34,13,now?gold:'#92a4bb')
   }
   text(auto?'演示不写入图鉴':st.settled?'图鉴 '+count()+'/6    ·    最佳送达 '+(st.short?profile.shortBest:profile.best)+' 只':'无法写入本机图鉴',180,382,14,ice)
-  text('牵引 '+st.pulls+' 次   ·   遇雷 '+st.strikes+' 次   ·   待送 '+st.cargo.length+' 只',180,411,13,white)
+  text('飞行 Perfect '+st.flightPerfect+'/'+(st.short?24:72)+'   ·   躲雷 '+st.dodges+'   ·   接猫 '+st.catches,180,411,13,white)
   box(79,426,202,42,'#90508c')
   text('返回首页',180,453,16,white)
   text('换条航线，再接一队小猫',180,493,13,white)
@@ -290,7 +252,7 @@ function createRescue(chart,storage,sound){
   text('整曲最佳 '+profile.best+'/12    ·    单站最佳 '+profile.shortBest+'/4',180,477,13,white)
   box(65,516,230,49,'#90508c');text('返回首页',180,547,17,white)
  }
- return {album,choose,companion:()=>profile.buddy?names[profile.buddy-1]:'',shortEnd:t=>st.short&&t>=clock(96),isShort:()=>st.short,start,offer,omitted,where,hit,input,update,pointer,release:()=>{drag=null},draw,finish,result,
+ return {album,choose,companion:()=>profile.buddy?names[profile.buddy-1]:'',shortEnd:t=>st.short&&t>=clock(96),isShort:()=>st.short,start,offer,wave:i=>waves[i],wings,caught,storm,hit,draw,finish,result,
   stats:()=>({...st,saved:st.saved.slice(),cargo:st.cargo.slice()}),count,profile,kitten}
 }
 if(typeof module!=='undefined')module.exports=createRescue

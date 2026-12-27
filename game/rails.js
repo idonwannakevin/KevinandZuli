@@ -175,6 +175,8 @@ function makeRails(chart,links){
    const y=Y(j),x=laneX(j,y),focus=j===i,rank=j-i
    const z=(focus?.94:rank===1?.83:.75)*(.87+.13*fade((y-184)/238))
    c.globalAlpha=fade((y-184)/29)*(focus?1:rank===1?.81:.53)*(focus?1-.66*fade((y-429)/18):1)
+   const wave=ui.trip&&ui.trip.wave(j)
+   if(wave&&wave.storm&&!open(j))ui.trip.storm(c,X(row(j-1),y),y,.77*z)
    if(open(j)){
     const a=X(-1,y),b=X(1,y)
     path([[a,y],[b,y]],'#bdcadb',1.5)
@@ -183,10 +185,13 @@ function makeRails(chart,links){
      pill(xx,y,74,36,ink);pill(xx,y,69,31,col)
      text(ui.trip&&ui.trip.offer(j)>=0?(l===1?'护盾 →':'← 磁爪'):l===1?'高分 →':'← 充能',xx,y+5,14,ink)
     }
-    caption('任选',180,y,48,'#fff',12)
+    if(wave)ui.trip.storm(c,180,y,.64)
+    else caption('任选',180,y,48,'#fff',12)
    }else{
     const k=id(direction(j))
-    if(notes)notes.draw(c,k,x,y,z,colors[k],focus?1:0,quiet)
+    const cat=wave&&wave.cat>=0
+    if(notes)notes.draw(c,k,x,y,z,cat?gold:wave&&k===1?cyan:colors[k],focus?1:0,quiet,cat?ui.trip:null,wave)
+
    }
    if(marked&&marked[j]){
     const sx=open(j)?180:x+35,sy=y-14
@@ -218,7 +223,7 @@ function makeRails(chart,links){
     text(arrow[r.steps[k].direction],x,464,17,k===j?ink:k<j?'#8794ac':'#fff')
    }
   }else if(g&&ui.trip&&ui.trip.offer(g.start)>=0){
-   if(gate)caption('磁爪吸邻轨   ←   任选   →   护盾挡雷',180,459,266,'#fff')
+   if(gate)caption('磁爪补救   ←   任选   →   护盾挡雷',180,459,266,'#fff')
    else caption('装备随队  ·  继续跟拍',180,459,184,cyan)
   }else if(gate){
    caption('←  3 命中   +25% 星光',103,459,144,cyan)
@@ -285,7 +290,7 @@ function makeRails(chart,links){
   }
   if(selected){
    title('跟拍充能  ·  飞行接猫  ·  护送回家',180,444,15,white)
-   title('左右拖动躲雷云，上滑跨轨救援',180,469,13,cyan)
+   title('全程跟拍不松手，左右躲雷，金色 ↑ 接猫',180,469,13,cyan)
    btn(24,483,178,32,ink,'#4a577e')
    title('猫舍 '+rescue.count()+'/6   ·   '+(rescue.companion()||'选择搭档')+'  ›',113,504,13,gold)
    btn(211,483,125,32,ink,'#4a577e')
