@@ -119,7 +119,9 @@ function menu(x,y,t){
  }
  return false
 }
-function trigger(name,t,g='',offset=0){delta=auto||!g||name==='MISS'?null:Math.round(offset);cat.play(name,t);hit=names.indexOf(name);last=t;grade=g;if(!urban)pickup.add(t,hit,g,notes&&notes.effect,offset)
+function trigger(name,t,g='',offset=0){delta=auto||!g||name==='MISS'?null:Math.round(offset);const next=chart.notes[index+1]
+ if(name!=='MISS'||!g)cat.play(name,t,g&&next?Math.max(180,next.time-t):Infinity)
+ hit=names.indexOf(name);last=t;grade=g;if(!urban)pickup.add(t,hit,g,notes&&notes.effect,offset)
  else if(cityFX&&rules[g]){
   if(parcels.length>=3)parcels.shift()
   parcels.push({time:t,id:hit-1})
@@ -146,9 +148,11 @@ function update(t){
  }
  while(index<chart.notes.length){
  const n=chart.notes[index]
- if(t<n.time+(auto?0:windowMs+1+(touch&&touch.pending&&t-touch.t<60?55:0)))break
+ if(t<n.time+(auto?0:windowMs+1+(touch&&touch.pending&&t-touch.last<48&&t-touch.t<185?90:0)))break
  if(auto)award(n.direction,index%2?'PERFECT+':'PERFECT',n.time)
- trigger(auto?n.direction:'MISS',auto?n.time:t,auto?(index%2?'PERFECT+':'PERFECT'):'MISS');index++
+ if(!auto){chain=0;previousPerfect=-Infinity}
+ trigger(auto?n.direction:'MISS',auto?n.time:t,auto?(index%2?'PERFECT+':'PERFECT'):'MISS')
+ index++
  }
 }
 function input(dir,t,live){
@@ -157,14 +161,15 @@ function input(dir,t,live){
  if(auto)return
  update(t)
  const n=chart.notes[index];if(!n||Math.abs(n.time-t)>windowMs)return
- index++
+ // Ignore stray turns. A correction still has to land in the original window.
+ if(dir!==n.direction)return
  const error=Math.abs(n.time-t)
- const ok=n.direction===dir
- const g=ok?['PERFECT+','PERFECT','GREAT','GOOD'][chart.windowsMs.findIndex(w=>error<=w)]:'方向错误'
- if(ok)award(dir,g,n.time)
- if(ok&&(g==="PERFECT"||g==="PERFECT+"))buzz(t,false)
+ const g=['PERFECT+','PERFECT','GREAT','GOOD'][chart.windowsMs.findIndex(w=>error<=w)]
+ award(dir,g,n.time)
+ if(g==="PERFECT"||g==="PERFECT+")buzz(t,false)
  else chain=0
- trigger(ok?dir:'MISS',t,g,t-n.time)
+ trigger(dir,t,g,t-n.time)
+ index++
 }
 function down(x,y,t){touch=swipeTools.startSwipe(x,y,t)}
 function release(){touch=null}
@@ -607,6 +612,8 @@ function draw(t,live){
   if(delta!==null&&Math.abs(delta)>35&&t-last>=0&&t-last<410&&!auto)
     banner(delta===0?'正中':(delta>0?'晚 ':'早 ')+Math.abs(delta)+' ms',180,473,14)
  }
+ const active=chart.notes[index],following=chart.notes[index+1]
+ const overdue=live&&!auto&&following&&following.time-active.time<300?smooth((t-active.time-38)/77):0
  if(live)for(let i=chart.notes.length-1;i>=index;i--){
  const n=chart.notes[i],u=1-(n.time-t)/(chart.previewMs||2000);if(u<0)continue
  const size=.77+.23*Math.min(1,u),y=lineY+238*(u-1),id=names.indexOf(n.direction)
@@ -614,10 +621,10 @@ function draw(t,live){
  // after hits and misses, completing early when a late swipe leaves little time.
  const rank=i-index
  const handoff=index===0?1:Math.max(smooth((t-last)/76),smooth(1-(chart.notes[index].time-t)/155))
- const focus=rank===0?handoff:0
+ const focus=rank===0?handoff*(1-overdue):rank===1?overdue*.4:0
  const tier=r=>r===0?1:r===1 ? .79 : r===2 ? (urban ? .68 : .62) : (urban ? .58 : .49)
  const opacity=tier(rank+1)+(tier(rank)-tier(rank+1))*handoff
- c.globalAlpha=opacity*smooth(u/.12)
+ c.globalAlpha=opacity*smooth(u/.12)*(rank===0?1-.68*overdue:rank===1?1+.1*overdue:1)
  if(notes)notes.draw(c,id,180,y,size,urban?cityTones[id]:tones[id],focus,urban&&live&&!cityFX)
  c.globalAlpha=1
  }
@@ -629,7 +636,7 @@ function draw(t,live){
  }
  const cycle=beat+.5*(distance(first)+distance(second))
  cat.pace(intensity,cycle,charge,launch)
- const age=t-last,p=age/430,pose=cat.pose(t),plus=grade==='PERFECT+',perfect=plus||grade==='PERFECT'
+ const age=t-last,p=age/(live&&hit===5?125:430),pose=cat.pose(t),plus=grade==='PERFECT+',perfect=plus||grade==='PERFECT'
  if(urban&&p>=0&&p<1){
   c.save()
   c.globalAlpha=Math.min(1,(1-p)*3)
@@ -727,7 +734,8 @@ function draw(t,live){
   }
   c.restore()
  }else if(p>=0&&p<1){
-  banner(grade||label[hit],180,146-15*p,21,'#fff4b6')
+  if(live&&hit===5){c.save();c.globalAlpha=1-p;banner('MISS',180,145,15,'#efe8ff');c.restore()}
+  else banner(grade||label[hit],180,146-15*p,21,'#fff4b6')
   if(live&&hit!==5&&p<.45){
    c.globalAlpha=1-p/.45
    for(let i=0;i<8;i++)spark(180+(i%2?1:-1)*(18+140*p),422+(i%4-2)*15*p,6,colors[hit])

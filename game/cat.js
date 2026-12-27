@@ -6,16 +6,18 @@ function createCat(base,bpm=110,nightSkin=null){
  let wind=0,cycle=0,carry=null,load=0,thrust=0
  const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
  function pace(strength,clock,charge=0,launch=0){wind=strength;cycle=clock;load=charge;thrust=launch}
- function play(name,ms){
+ let clipMs=stride
+ function play(name,ms,untilNext=Infinity){
   const prev=name!=='RUN'&&ms>=start?pose(ms):null
-  carry=prev&&wind>0?{jump:prev.jump,slide:prev.slide,bank:prev.bank}:null
+  carry=prev&&(wind>0||prev.row>0)?{jump:prev.jump,slide:prev.slide,bank:prev.bank}:null
   action=clips[name]?name:'RUN';start=ms
+  clipMs=Math.min(clips[action][1],untilNext)
   if(action==='RUN')wind=0
  }
  function pose(ms){
-  let [row,duration]=clips[action], t=Math.max(0,ms-start)/duration
+  let row=clips[action][0], t=Math.max(0,ms-start)/clipMs
   if(t>=1||row===0){row=0;t=ms/stride%1}
-  const blend=smooth((wind-.08)/.61),fade=carry?1-smooth((ms-start)/105):0
+  const blend=smooth((wind-.08)/.61),fade=carry?1-smooth((ms-start)/Math.min(105,clipMs*.34)):0
   const k=Math.sin(t*Math.PI),a=k*(1-fade)
   const jump=(row===1?a:0)+(carry?carry.jump*fade:0)
   const slide=(row===2?a:0)+(carry?carry.slide*fade:0)
@@ -116,7 +118,7 @@ function createCat(base,bpm=110,nightSkin=null){
  function draw(c,x,y,ms,scale=1,power=false,quiet=false,cyber=false){
   // Map selection controls the outfit independently of optional city effects.
   image=quiet&&nightSkin&&nightSkin.width===1024&&nightSkin.height===768?nightSkin:base
-  const p=pose(ms), age=ms-start, u=age/clips[action][1]
+  const p=pose(ms), age=ms-start, u=age/clipMs
   const pi=Math.PI, sin=Math.sin, cos=Math.cos, white='#fffbe6'
   const dot=(x,y,r,col)=>{c.fillStyle=col;c.fillRect(Math.round(x-r),Math.round(y-r),Math.ceil(2*r),Math.ceil(2*r))}
   function glint(x,y,r,col){

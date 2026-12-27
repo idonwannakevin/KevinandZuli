@@ -113,28 +113,46 @@ function startSwipe(x,y,t){
 }
 function trackSwipe(f,x,y,t){
  const gap=t-f.last
+ // A slow, consistent turn can be confirmed by multiple samples.
+ // One isolated twitch still requires the full distance.
+ const sx=x-f.px,sy=y-f.py
+ const axis=Math.abs(sx)>Math.abs(sy)?(sx>0?'RIGHT':'LEFT'):(sy>0?'DOWN':'UP')
+ if(gap>=100||axis!==f.axis||Math.max(Math.abs(sx),Math.abs(sy))<.12){
+  f.axis=axis;f.samples=0;f.onset=t
+ }
+ f.samples++
  if(gap>=100){
   f.x=f.px;f.y=f.py;f.dir=null;f.pending=false
   f.t=t-16
  }
  // Slow motion still counts as continuous contact between beats.
  f.px=x;f.py=y;f.last=t
- // Follow the leading edge, so even a short immediate reversal counts.
- const along=f.dir==='RIGHT'?x-f.x:f.dir==='LEFT'?f.x-x:f.dir==='UP'?f.y-y:f.dir==='DOWN'?y-f.y:0
- if(along>0&&along>=Math.max(Math.abs(x-f.x),Math.abs(y-f.y))){
-  f.x=x;f.y=y;f.t=t;f.pending=false;return
+ // Keep the perpendicular displacement through a curved corner.
+ // Follow the leading edge only on the active axis.
+ const horizontal=f.dir==='RIGHT'||f.dir==='LEFT'
+ const dx=x-f.x,dy=y-f.y
+ const along=f.dir==='RIGHT'?dx:f.dir==='LEFT'?-dx:f.dir==='UP'?-dy:f.dir==='DOWN'?dy:0
+ const cross=Math.abs(horizontal?dy:dx)
+ if(along>0&&along>=cross){
+  if(horizontal)f.x=x
+  else f.y=y
+  if(cross<2){f.t=t;f.pending=false}
+  return
  }
- const dx=x-f.x,dy=y-f.y,ax=Math.abs(dx),ay=Math.abs(dy)
- const d=Math.max(ax,ay)
- if(d<3){f.pending=false;f.t=t;return}
+ const ax=Math.abs(dx),ay=Math.abs(dy),d=Math.max(ax,ay)
+ if(d<1.45){f.pending=false;f.t=t;return}
  f.pending=true
- if(d<12)return
+ const sustained=f.samples>=4&&t-f.onset>=40&&d>=(f.samples>=10?2.12:f.samples>=6?2.65:3.1)&&d>2*Math.min(ax,ay)
+ if(d<8&&!sustained)return
+ if(d<1.16*Math.min(ax,ay)){
+  // Roll the local origin forward instead of dropping a diagonal segment.
+  f.x=x-dx*6/d;f.y=y-dy*6/d;f.t=t;return
+ }
  const dir=ax>ay?(dx>0?'RIGHT':'LEFT'):(dy>0?'DOWN':'UP')
- // Require a clear dominant axis when rounding a corner.
- const turn=dir!==f.dir&&(!f.dir||d>=1.25*Math.min(ax,ay))
- const at=gestureTime(f,t,d)
+ if(d<8&&dir!==f.axis)return
+ const at=sustained&&d<8&&dir===f.axis?Math.max(f.onset,t-90):gestureTime(f,t,d)
  f.x=x;f.y=y;f.t=t;f.pending=false
- if(!turn)return
+ if(dir===f.dir)return
  f.dir=dir
  return {dir,at}
 }
