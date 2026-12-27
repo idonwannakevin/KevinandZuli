@@ -6,7 +6,7 @@
 <nav><button onclick="previewHit(false)">PERFECT</button><button onclick="previewHit(true)">PERFECT+</button><button onclick="this.textContent=sound.toggle()?'音效 · 开':'音效 · 关'">音效 · 开</button></nav>
 <p id=tip>点「手动试拍」开始。看描边箭头，音符中心到达判定线时滑动。</p>
 <small>happy tune · syncopika · CC BY 3.0 · <a href="说明.txt">署名与说明</a></small></main>
-<script src=timing.js?v=25></script><script src=themes.js?v=25></script><script src=sound.js?v=25></script><script src=cat.js?v=25></script><script src=scene.js?v=25></script><script>
+<script src=timing.js?v=26></script><script src=themes.js?v=26></script><script src=sound.js?v=26></script><script src=cat.js?v=26></script><script src=scene.js?v=26></script><script>
 const cv=document.querySelector('canvas'),img=new Image(),music=new Audio()
 const bg=new Image();bg.src='day.jpg'
 const night=new Image();night.src='night.jpg'
@@ -28,12 +28,12 @@ let maps,slot=0
 function select(i){
  slot=i
  const map=maps[i]
- music.src=map.audio+'?v=25'
+ music.src=map.audio+'?v=26'
  sync=timing(cv,()=>music.currentTime*1000,()=>performance.now(),map.bpm,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},()=>{music.currentTime=0;music.play().catch(()=>{sync.cancel();tip.textContent='音乐加载失败，请重试'})},()=>music.pause());notes=notes||createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img,map.bpm),bg,sound,notes,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},night);}
 img.onload=async()=>{
- maps=await Promise.all(['neon.json','normal.json','hard.json'].map(file=>fetch(file+'?v=25').then(r=>r.json())))
+ maps=await Promise.all(['neon.json','normal.json','hard.json'].map(file=>fetch(file+'?v=26').then(r=>r.json())))
  select(2);frame()
-};img.src='cat.png?v=25'
+};img.src='cat.png?v=26'
 document.querySelectorAll('[data-d]').forEach(b=>b.onpointerdown=e=>{if(sync?.active())return;if(b.dataset.d==='MISS'&&live)stopDemo();s?.input(b.dataset.d,time(),live)})
 onkeydown=e=>{if(!sync?.active()&&!e.repeat&&e.key.startsWith('Arrow')){e.preventDefault();s?.input(e.key.slice(5).toUpperCase(),time(),live)}}
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{

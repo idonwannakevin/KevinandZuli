@@ -3,6 +3,7 @@ function scene(canvas,img,chart,cat,bg,sound,notes,storage,night){
 const c=canvas.getContext('2d'),names=['RUN','UP','DOWN','LEFT','RIGHT','MISS'],label=['奔跑','跳跃','滑铲','左闪','右闪','失误'],colors=['#fff','#ffcf55','#55e5fc','#bf9aff','#ff95b4','#fff']
 let delta=null,hit=0,last=-999,index=0,auto=true,grade='',touch=null
 const pickup=collectionEffects(c)
+let trailTime=-Infinity,follow=0,tail=0
 const hard=chart.difficulty==='hard',windowMs=(chart.windowsMs||[])[3]||180
 const beatMs=60000/(chart.bpm||110), duration=16*beatMs
 const rules={'PERFECT+':[1000,12],PERFECT:[950,10],GREAT:[750,8],GOOD:[500,5]}
@@ -111,7 +112,7 @@ function clearRush(){
  cueIndex=0
  if(sound&&sound.stopRush)sound.stopRush()
 }
-function reset(a){chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
+function reset(a){trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
  while(!finished&&cueIndex<cues.length&&t>=cues[cueIndex][0]){
   const [stamp,name]=cues[cueIndex++],late=t-stamp
@@ -237,20 +238,20 @@ function draw(t,live){
  }
  function rail(w,col){poly([[170,176],[190,176],[180+w,640],[180-w,640]],col)}
  const fade=c.createLinearGradient(0,176,0,640)
- fade.addColorStop(0,'#ffedcc');fade.addColorStop(.2,'#e9ccef');fade.addColorStop(.6,'#ab9dEA');fade.addColorStop(1,'#7875cd')
+ fade.addColorStop(0,'#759abb');fade.addColorStop(.18,'#456899');fade.addColorStop(.52,'#394d88');fade.addColorStop(1,'#665ea9')
  rail(254,'#6f63b1');rail(248,'#ffd386');rail(242,'#ffffea');rail(235,'#8b7eda');rail(228,fade)
  if(mix>0){
   c.save()
   c.globalAlpha=mix
   rail(254,'#9452da');rail(249,'#e1fcff');rail(242,'#483581')
   const road=c.createLinearGradient(0,176,0,640)
-  road.addColorStop(0,'#86d8ff');road.addColorStop(.28,'#6651b2');road.addColorStop(1,'#37276d')
+  road.addColorStop(0,'#5375b3');road.addColorStop(.22,'#363e88');road.addColorStop(.58,'#303571');road.addColorStop(1,'#594693')
   rail(228,road)
   for(const side of [-1,1]){
    for(let i=0;i<6;i++){
-    const a=180+side*(4+i),b=180+side*(111+20*i)
-    c.globalAlpha=mix*(.44+.10*pulse)
-    poly([[a,176],[a+side*1.1,176],[b+side*21,640],[b,640]],rainbow[side===1?i:5-i])
+    const a=180+side*(4+i),b=180+side*(176+8*i)
+    c.globalAlpha=mix*(.39+.08*pulse)
+    poly([[a,176],[a+side*1.1,176],[b+side*8.6,640],[b,640]],rainbow[side===1?i:5-i])
    }
    for(let i=0;i<5;i++){
     const q=((elapsed/beatMs+i*1.6)%8/8)**2
@@ -425,13 +426,6 @@ function draw(t,live){
   box(129,84,102,31,'#643e87')
   banner('节奏校准',180,105,14)
  }
- if(live){
-  // A quiet runway masks crossing scenery, independent of the camera zoom.
-  const shade=c.createLinearGradient(0,166,0,456)
-  shade.addColorStop(0,'#29274700');shade.addColorStop(.14,'#29274777')
-  shade.addColorStop(.89,'#29274788');shade.addColorStop(1,'#29274700')
-  rect(126,166,108,290,shade)
- }
  const lineY=422
  rect(30,lineY-6,300,12,'#514080');rect(30,lineY-4,300,8,'#ef9c60');rect(30,lineY-2,300,4,'#fffedd')
  for(let x of [30,330]){
@@ -562,19 +556,39 @@ function draw(t,live){
  if(power){
   c.save()
   const strength=Math.min(1,remaining/220,(duration-remaining)/120)
-  c.globalAlpha=.75*strength
-  for(let i=0;i<6;i++){
-   c.beginPath();c.strokeStyle=rainbow[i];c.lineWidth=7
-   for(let j=0;j<=12;j++){
-    const z=j/12
-    c.lineTo(180+pose.x*(1-z*.7)+(i-2.5)*(5+11*z)+z*10*Math.sin(beat*4-z*6),577+pose.y+(70-pose.y)*z)
-   }
-   c.stroke()
+  // Two time-based followers bend the ribbon through a dodge without snapping.
+  const dt=t-trailTime
+  if(dt<0||dt>200){follow=tail=pose.x}
+  else {
+  follow+=(pose.x-follow)*(1-Math.exp(-dt/60))
+  tail+=(follow-tail)*(1-Math.exp(-dt/85))
   }
-  c.globalAlpha=strength
-  for(let i=0;i<12;i++){
-   const f=(i/12+beat*.24)%1
-   spark(180+pose.x+(i%2?-1:1)*(36+15*Math.sin(6*f+i)),600+pose.y-f*100,2+4*Math.sin(Math.PI*f),i%3?'#fffac4':'#fff')
+  trailTime=t
+  const origin=576+pose.y,length=654-origin
+  const bottom=tail*.86
+  const ribbon=(z,edge)=>{
+   const m=1-z
+   const x=m*m*pose.x+2*m*z*follow+z*z*bottom+z*6*Math.sin(beat*2.7-z*4)
+   const span=12+24*z-12*z*z+2*Math.sin(z*3+beat*3)*z
+   return [180+x+edge*span,origin+length*z]
+  }
+  function band(left,right,col,alpha){
+   const grad=c.createLinearGradient(0,origin,0,654)
+   grad.addColorStop(0,col);grad.addColorStop(.32,col+'ee')
+   grad.addColorStop(.69,col+'91');grad.addColorStop(1,col+'00')
+   c.globalAlpha=alpha*strength;c.fillStyle=grad;c.beginPath()
+   for(let j=0;j<=12;j++)c.lineTo(...ribbon(j/12,left))
+   for(let j=12;j>=0;j--)c.lineTo(...ribbon(j/12,right))
+   c.closePath();c.fill()
+  }
+  band(-1.22,1.22,'#c4f6ff',.18)
+  for(let i=0;i<6;i++)band(i/3-1,(i+1)/3-.98,rainbow[i],.96)
+  for(const side of [-1,1])band(side-.035,side+.035,'#fffada',.87)
+  for(let i=0;i<8;i++){
+   const z=(i*.137+beat*.59)%1,side=i%2?1:-1
+   const [x,y]=ribbon(z,side*(1.12+.22*(i%3)))
+   c.globalAlpha=strength*Math.sin(Math.PI*z)
+   spark(x,y,2+(i%3)*1.5,i%3?'#fffadb':'#aafcff')
   }
   c.restore()
  }
