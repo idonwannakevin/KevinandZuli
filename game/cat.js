@@ -2,12 +2,104 @@ function createCat(image,bpm=110){
  const stride=60000/bpm
  let action='RUN',start=0
  const clips={RUN:[0,stride],UP:[1,425],DOWN:[2,360],LEFT:[3,325],RIGHT:[4,325],MISS:[5,300]}
- function play(name,ms){action=clips[name]?name:'RUN';start=ms}
+ let wind=0,cycle=0,carry=null
+ const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
+ function pace(strength,clock){wind=strength;cycle=clock}
+ function play(name,ms){
+  const prev=name!=='RUN'&&ms>=start?pose(ms):null
+  carry=prev&&wind>0?{jump:prev.jump,slide:prev.slide,bank:prev.bank}:null
+  action=clips[name]?name:'RUN';start=ms
+  if(action==='RUN')wind=0
+ }
  function pose(ms){
- let [row,duration]=clips[action], t=Math.max(0,ms-start)/duration
- if(t>=1||row===0){row=0;t=ms/stride%1}
- const k=Math.sin(t*Math.PI)
- return {row,frame:Math.floor(t*8),x:74*k*((row===4)-(row===3)),y:row===1?-46*k:0}
+  let [row,duration]=clips[action], t=Math.max(0,ms-start)/duration
+  if(t>=1||row===0){row=0;t=ms/stride%1}
+  const blend=smooth((wind-.08)/.61),fade=carry?1-smooth((ms-start)/105):0
+  const k=Math.sin(t*Math.PI),a=k*(1-fade)
+  const jump=(row===1?a:0)+(carry?carry.jump*fade:0)
+  const slide=(row===2?a:0)+(carry?carry.slide*fade:0)
+  const bank=a*((row===4)-(row===3))+(carry?carry.bank*fade:0)
+  const rig=row===5?0:blend
+  return {row,frame:Math.floor(t*8),x:74*bank,y:-46*jump,jump,slide,bank,wind,cycle,rig,
+   packX:64+bank*11+1.6*Math.sin(cycle*2*Math.PI),packY:71+slide*20-jump*3+1.9*Math.cos(cycle*4*Math.PI)}
+ }
+ // Articulated rear-view sprint. Coordinates are local to the 128px sprite cell.
+ function sprint(c,p,ms){
+  const ink='#281b49',fur='#fff3d4',shade='#f6bea4',orange='#ff9652'
+  const {jump,slide,bank}=p,w=p.wind,phase=p.cycle*Math.PI*2
+  const swing=Math.sin(phase),gust=Math.sin(phase-.65)
+  const gait=(1-jump)*(1-slide)*(1-.68*Math.abs(bank))
+  const bob=gait*(1.9*Math.cos(2*phase)-1.9)
+  const hip=79+bob+slide*12-jump*3
+  const shoulder=65+bob+slide*20-jump*3
+  const sway=bank*11+gait*1.6*swing
+  function line(points,width,color){
+   c.beginPath();for(const [x,y] of points)c.lineTo(Math.round(x),Math.round(y))
+   c.lineWidth=width;c.strokeStyle=color;c.stroke()
+  }
+  function limb(points,width){
+   line(points,width+5,ink);line(points,width,shade);line(points,width-4,fur)
+  }
+  function patch(points,color){
+   c.fillStyle=color;c.beginPath();for(const [x,y] of points)c.lineTo(Math.round(x),Math.round(y))
+   c.closePath();c.fill()
+  }
+  c.save();c.translate(Math.round(p.x)-64,Math.round(p.y)-106)
+  c.lineCap='round';c.lineJoin='round'
+  // Wind pulls the tail towards the camera, with increasing lag towards its tip.
+  const tail=[]
+  for(let n=0;n<9;n++){
+   const v=n/8
+   tail.push([74+v*(32+6*Math.sin(phase*.5-v*1.6)-bank*12)+9*Math.sin(v*Math.PI)-6*v*v*v,
+    hip+v*(1+18*w-12*slide)+Math.sin(v*Math.PI)*10+v*7*Math.sin(phase-v*2.7)])
+  }
+  line(tail,17,ink);line(tail,12,orange)
+  line(tail.slice(2,4),12,'#ffda9d');line(tail.slice(5,7),12,'#ffb461');line(tail.slice(7),12,fur)
+  for(const side of [-1,1]){
+   const step=side*swing*gait,lift=Math.max(0,step)
+   const footX=64+side*(11+lift*5+slide*14+jump*4)-bank*14
+   const footY=97-17*lift-13*jump-5*Math.abs(bank)-3*slide+bob*.45
+   limb([[64+side*9,hip-3],[64+side*12-bank*7,hip+5],[footX,footY]],13)
+   if(lift+jump>.35||slide>.45){
+    line([[footX-2,footY+1],[footX+2,footY+1]],5,'#ee8796')
+    for(let i=-1;i<=1;i++){c.fillStyle='#ff9da5';c.fillRect(Math.round(footX)+3*i-1,Math.round(footY)-4,2,2)}
+   }
+  }
+  limb([[64,hip-5],[64+sway,shoulder-3]],31)
+  for(const side of [-1,1]){
+   const pump=side*swing*gait
+   limb([[64+sway+side*12,shoulder],[64+sway+side*(19+8*jump),shoulder+3],
+    [64+sway+side*(24+12*jump+5*Math.abs(bank))-bank*8,shoulder+6+11*pump-13*jump-7*slide]],11)
+  }
+  c.save();c.translate(64+sway,shoulder);c.rotate(.19*bank+.035*swing*gait)
+  // Two scarf ribbons stream behind the shoulder.
+  for(let i=0;i<2;i++){
+   const r=[[11,-7],[26,-4+i*6],[36,1+i*6+gust*3],[49-i*5,3+i*8+5*Math.sin(phase-1.6)]]
+   const tone=i?'#008da8':'#12dbc9'
+   line(r,9,ink);line(r,5,tone)
+   const [tx,ty]=r[3]
+   patch([[tx-2,ty-5],[tx+12,ty+3],[tx,ty+5]],ink)
+   patch([[tx-2,ty-3],[tx+7,ty+2],[tx,ty+2]],tone)
+  }
+  // Fold each ear back independently, then mask the original upright tips.
+  c.save();c.translate(0,-7);c.scale(1-.04*w,1-.115*w-.18*slide+.1*jump)
+  for(const side of [-1,1]){
+   c.save();c.scale(side,1)
+   const tip=34+3*w+side*gust*2,h=-45+9*w+3*Math.sin(phase+side*.6)
+   const ear=[[10,-34],[tip-3,h-2],[tip+1,h],[tip-1,h+9],[27,-14],[17,-19]]
+   patch(ear,ink);patch([[15,-32],[tip-1,h+1],[tip-4,h+10],[26,-18]],orange)
+   patch([[17,-32],[tip-2,h+1],[tip-7,h+5]],'#ffe59d')
+   c.restore()
+  }
+  c.beginPath()
+  for(const [x,y] of [[26,42],[41,24],[51,15],[63,7],[73,15],[84,24],[100,42],[100,55],[26,55]])c.lineTo(x-62,y-55)
+  c.closePath();c.clip();c.drawImage(image,0,0,100,55,-62,-55,100,55)
+  c.restore()
+  // Keep the original scarf collar, star and backpack pixel art.
+  c.save();c.translate(-62,-62);c.beginPath()
+  for(const [x,y] of [[40,59],[46,54],[78,54],[82,61],[81,76],[76,84],[48,84],[43,78],[43,64]])c.lineTo(x,y)
+  c.closePath();c.clip();c.drawImage(image,40,54,43,31,40,54,43,31)
+  c.restore();c.restore();c.restore()
  }
  function draw(c,x,y,ms,scale=1,power=false){
   const p=pose(ms), age=ms-start, u=age/clips[action][1]
@@ -32,7 +124,7 @@ function createCat(image,bpm=110){
   if(p.row===0){
    // One soft trail per footfall, timed to the running cycle.
    for(let i=0;i<2;i++){
-    const phase=(ms/stride+.5*i)%1,side=i?1:-1
+    const phase=((p.rig?cycle:ms/stride)+.5*i)%1,side=i?1:-1
     c.globalAlpha=.78*(1-phase)
     glint(side*(14+21*phase),1+16*phase,4-2*phase,'#ffec9e')
     dot(side*(21+28*phase),10*phase,2.3-phase,'#d4fffb')
@@ -80,7 +172,7 @@ function createCat(image,bpm=110){
    const color=p.row===3?'#ce98ff':'#ff82c5'
    // Sample earlier positions so the trail follows both legs of a dodge.
    for(let i=3;i>=1;i--){
-    if(age<32*i)continue
+    if(age<32*i||p.rig>.5)continue
     const past=pose(ms-32*i)
     c.globalAlpha=(4-i)*.085*Math.min(1,(1-u)*5)
     sprite(past.frame,past.row,past.x,0)
@@ -107,9 +199,13 @@ function createCat(image,bpm=110){
   }
   c.restore()
   if(power){c.shadowColor='#ffef78';c.shadowBlur=15;c.shadowOffsetX=0;c.shadowOffsetY=0}
-  sprite(p.frame,p.row,p.x,p.y)
+  if(p.rig<1){c.globalAlpha=1-p.rig;sprite(p.frame,p.row,p.x,p.y)}
+  if(p.rig>0){
+   c.shadowBlur=0;c.globalAlpha=p.rig
+   sprint(c,p,ms)
+  }
   c.restore()
  }
- return {play,pose,draw}
+ return {play,pose,draw,pace}
 }
 if(typeof module!=='undefined')module.exports=createCat

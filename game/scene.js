@@ -401,6 +401,8 @@ function draw(t,live){
   for(let id=1;id<=4;id++)notes.draw(c,id,66+(id-1)*76,309,.77,colors[id])
   banner('轻点切换音符主题',180,332,12)
  }
+ const cycle=beat+.5*(distance(first)+distance(second))
+ cat.pace(intensity,cycle)
  const age=t-last,p=age/430,pose=cat.pose(t),plus=grade==='PERFECT+',perfect=plus||grade==='PERFECT'
  if(p>=0&&p<1&&perfect){
   const ink=colors[hit],gold=plus?'#ffb537':'#ffdc6a',white='#fffdec'
@@ -500,7 +502,7 @@ function draw(t,live){
  if(intensity>0&&pose.row!==1&&pose.row!==5){
   c.save()
   for(const side of [-1,1]){
-   const f=(beat+(side<0?.5:0))%1
+   const f=(cycle+(side<0?.5:0))%1
    const x=180+pose.x+side*16,y=586
    const dx=side*(15+42*f)-pose.x*.34
    c.globalAlpha=intensity*(1-f)*.94
@@ -524,7 +526,7 @@ function draw(t,live){
  }
  pickup.draw(t,pose)
  if(perfect&&age>=0&&age<125){
-  const x=180+pose.x*.89,y=558+pose.y+(pose.row===2?17*Math.sin(Math.PI*age/360):0)
+  const [x,y]=pickup.anchor(pose)
   const f=1-age/125
   c.save();c.globalAlpha=f
   spark(x,y,plus?23:17,'#ffcb32');spark(x,y,plus?15:11,'#fffde1')
@@ -535,7 +537,7 @@ function draw(t,live){
   box(117,600,126,34,'#473578')
   banner('结束预览',180,623,14)
  }
- if(!power)banner(label[pose.row],180,622,14)
+ if(!power)banner(pose.rig>.5&&pose.row===0?"冲刺":label[pose.row],180,622,14)
  if(panel){
   const result=panel==='result',counts=result?run.items:bag
   rect(0,0,360,640,'#20164499')
@@ -663,6 +665,7 @@ function collectionEffects(c){
   c.restore()
  }
  function anchor(pose){
+  if(pose.rig>.5)return [116+pose.x+pose.packX,488+pose.y+pose.packY]
   const frame=pose.row*8+pose.frame
   return [116+Math.round(pose.x)+anchors[frame][0],488+Math.round(pose.y)+anchors[frame][1]]
  }
