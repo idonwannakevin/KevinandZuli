@@ -153,20 +153,29 @@ const nativeMotor=typeof wx!=='undefined'&&typeof wx.vibrateShort==='function'
 const webMotor=typeof navigator!=='undefined'&&typeof navigator.vibrate==='function'
 let vibration=true,lastBuzz=-Infinity,lastWall=-Infinity,previousPerfect=-Infinity,chain=0
 try{vibration=storage.get(motorKey)!=='off'}catch(e){}
-function buzz(t,strong){
+function combatFeedback(kind,t){
+ if(sound)sound.play(kind)
+ const impact=kind==='IMPACT'
+ if(!impact&&battle.contactSoon(t,kind==='BLADE'?380:265))return
+ buzz(t,impact,kind)
+}
+function buzz(t,strong,kind=''){
  if(!vibration||finished||(!nativeMotor&&!webMotor))return
  const now=Date.now()
- if(!strong){
+ if(!strong&&!kind){
   chain=t-previousPerfect<620?chain+1:1
   previousPerfect=t
  }
- const cooldown=strong||chain<3?400:780
+ // One pulse per cluster. Leave room for the incoming counterstrike.
+ const cooldown=kind==='IMPACT'?175:kind==='BLADE'?440:kind?360:strong||chain<3?400:780
+ if(!kind&&battle&&(battle.contactSoon(t)||(!strong&&battle.bladeSoon(t))))return
  if(t-lastBuzz<cooldown||now-lastWall<cooldown)return
  if(!strong&&(auto||cues.some(([stamp,type])=>type==='WIND'&&Math.abs(t-stamp)<440)))return
  try{
   lastBuzz=t;lastWall=now
-  if(nativeMotor)wx.vibrateShort({type:strong?'heavy':'light',fail:()=>{}})
-  else navigator.vibrate(strong?32:10)
+  const medium=kind==='GUARD'||kind==='BREAK'
+  if(nativeMotor)wx.vibrateShort({type:strong?'heavy':medium?'medium':'light',fail:()=>{}})
+  else navigator.vibrate(kind==='IMPACT'?42:strong?32:medium?18:kind==='BLADE'?7:10)
  }catch(e){}
 }
 const tones=['','#ffe09b','#94e3eb','#c7b9fa','#ffb9c9']
@@ -231,7 +240,9 @@ function trigger(name,t,g='',offset=0){
   if(parcels.length>=3)parcels.shift()
   parcels.push({time:t,id:hit-1})
  }
- if(sound&&g)sound.play(g)}
+ if(sound&&g)sound.play(g)
+ if(battle&&g&&!finished)battle.feedback(t,combatFeedback)
+}
 // Use the visual drop markers and the same calibrated transport as the notes.
 const neon=chart.audio==='neon.mp3'||chart.audio==='trace.mp3'
 const first=neon?32:16,second=neon?96:80
@@ -251,6 +262,7 @@ function reset(a,sync){
  errors.length=0;trace.count=trace.best=trace.complete=0;trace.at=-Infinity;trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;parcels.length=0;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
  if(hunt)return advanceHunt(t)
+ if(battle&&!finished)battle.feedback(t,combatFeedback)
  if(battle&&battle.hold(t)){
   if(battle.b.mode==='pick')touch=null
   return
@@ -297,9 +309,9 @@ function input(dir,t,live,finger=false){
  const g=['PERFECT+','PERFECT','GREAT','GOOD'][chart.windowsMs.findIndex(w=>error<=w)]
  traceHit(t,finger)
  award(dir,g,n.time)
+ trigger(dir,t,g,residual)
  if(g==="PERFECT"||g==="PERFECT+")buzz(t,false)
  else chain=0
- trigger(dir,t,g,residual)
  index++
 }
 function down(x,y,t){if(hunt&&!finished){hunt.drag=true;steer(x,t);return}trace.count=0;touch=swipeTools.startSwipe(x,y,t)}

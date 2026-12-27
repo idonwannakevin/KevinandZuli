@@ -11,8 +11,48 @@ function flourish(rate){
  }
  return data
 }
+// Short mono layers leave the original judgement transient intact.
+function combatSamples(rate,id){
+ const length=[.175,.128,.184,.174,.144][id-8]
+ const delay=[0,.016,.026,0,0][id-8]
+ const data=new Float32Array(Math.ceil(rate*length)),tau=2*Math.PI
+ const sin=Math.sin,exp=Math.exp
+ let seed=873+id,lo=0,hi=0
+ const lp=1-exp(-tau*550/rate),hp=1-exp(-tau*4100/rate)
+ for(let i=0;i<data.length;i++){
+  const t=i/rate-delay
+  if(t<0)continue
+  seed=seed*16807%2147483647
+  const n=seed/1073741824-1
+  lo+=lp*(n-lo);hi+=hp*(n-hi)
+  const air=hi-lo
+  let v=0
+  if(id===8){
+   // Wing blade: falling pitch and a band-limited breath.
+   const env=Math.min(1,t/.022)*exp(-t*18)
+   v=env*(.16*air+.06*sin(tau*(315*t+41*(1-exp(-27*t)))))
+  }else if(id===9){
+   v=.10*air*exp(-155*t)+(.105*sin(tau*738*t)+.06*sin(tau*2227*t)+.038*sin(tau*3502*t))*exp(-35*t)
+  }else if(id===10){
+   const f=tau*(245*t+2200*t*t)
+   v=(.07*sin(f)+.029*sin(2*f)+.072*air)*Math.min(1,t/.012)*exp(-t*14)
+  }else if(id===11){
+   // Contact crack, pitch-diving body and a short second knock for small speakers.
+   const phase=tau*(82*t+2.6*(1-exp(-72*t)))
+   const u=Math.max(0,t-.021)
+   v=(.255*sin(phase)+.118*sin(2.07*phase))*exp(-30*t)
+    +(.27*air+.113*sin(tau*690*t))*exp(-131*t)
+    +.102*sin(tau*(217*u+.49*(1-exp(-132*u))))*exp(-46*u)
+  }else{
+   v=(.12*air+.088*sin(tau*(240*t+5*(1-exp(-48*t)))))*exp(-26*t)
+  }
+  data[i]=v*Math.min(1,t*4100,(data.length-i)/(.012*rate))
+ }
+ return data
+}
 // Pre-render once. No decoding or file access on the hit path.
 function samples(rate,tier){
+ if(tier>=8)return combatSamples(rate,tier)
  if(tier>=5)return rushSamples(rate,tier)
  if(tier===4)return flourish(rate)
  const plus=tier===3,perfect=tier>=2
@@ -68,23 +108,28 @@ function createSound(wxApi,music){
  // Common headroom for overlapping kicks, clicks and air. Keep their balance.
  let level=1
  if(music)try{music.volume=.62;level=music.volume||1}catch(e){}
+ let combatBus=null
  let ac,clips=[],fallback=[],enabled=true
  try{
   ac=wxApi?wxApi.createWebAudioContext():new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})
-  for(let i=0;i<8;i++){
+  if(ac.createGain){
+   combatBus=ac.createGain();combatBus.connect(ac.destination)
+  }
+  for(let i=0;i<13;i++){
    const rate=ac.sampleRate||44100,data=samples(rate,i),clip=ac.createBuffer(1,data.length,rate)
    for(let k=0;k<data.length;k++)data[k]*=level
    clip.getChannelData(0).set(data);clips.push(clip)
   }
  }catch(e){
   ac=null
-  for(let i=0;i<8;i++){
+  for(let i=0;i<13;i++){
    const a=wxApi?wxApi.createInnerAudioContext():new Audio()
    a.volume=level
    a.src='hit'+i+'.wav'+(wxApi?'':'?v=22');fallback.push(a)
   }
  }
  function unlock(){if(ac&&ac.state==='suspended'&&ac.resume)ac.resume()}
+ let lastClick=-Infinity
  let rush=null
  function stopRush(){
   if(!rush)return
@@ -92,20 +137,31 @@ function createSound(wxApi,music){
   rush=null
  }
  function play(g,late=0){
-  const i=['GOOD','GREAT','PERFECT','PERFECT+','RESONANCE','RISE128','RISE110','WIND'].indexOf(g)
+  const i=['GOOD','GREAT','PERFECT','PERFECT+','RESONANCE','RISE128','RISE110','WIND','BLADE','GUARD','LAUNCH','IMPACT','BREAK'].indexOf(g)
   if(i<0||!enabled)return
   try{
-   if(i>=5)stopRush()
+   const rushClip=i>=5&&i<=7,combat=i>=8
+   if(rushClip)stopRush()
+   if(i<4)lastClick=Date.now()
    if(ac){
     const source=ac.createBufferSource()
-    source.buffer=clips[i];source.connect(ac.destination);if(i>=5){
+    source.buffer=clips[i]
+    // Duck only the battle bus underneath a judgement, never music or Perfect.
+    if(i<4&&combatBus&&combatBus.gain&&combatBus.gain.cancelScheduledValues){
+     const a=combatBus.gain,t=ac.currentTime
+     a.cancelScheduledValues(t);a.setValueAtTime(.32,t)
+     a.setValueAtTime(.32,t+.012);a.linearRampToValueAtTime(1,t+.044)
+    }
+    source.connect(combat&&combatBus?combatBus:ac.destination)
+    if(rushClip){
      rush=source
      source.start(0,Math.min(late, i===7?8:90)/1000)
     }else source.start(0)
    }else{
     const a=fallback[i]
     if(wxApi)a.stop();else a.currentTime=0
-    if(i>=5)rush=a
+    if(combat)a.volume=level*(Date.now()-lastClick<40 ? .63:1)
+    if(rushClip)rush=a
     a.play()
    }
   }catch(e){/* Audio is optional and must never interrupt judgement. */}

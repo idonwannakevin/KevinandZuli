@@ -74,12 +74,38 @@ function createBattle(chart,transport){
   b.hp=Math.max(0,b.hp-damage)
   // Damage is authoritative at judgement. Only the displayed loss waits for contact.
   if(burst){
-   const until=stops[b.phase-1]-t
+   const until=(stops[b.phase-1]||Infinity)-t
    const flight=Math.min(315,Math.max(145,until-65))
    shot={start:t,end:t+flight,origin,damage,loss:previousHP-b.hp}
   }else hitAt=t
   if(!b.hp)downAt=burst?shot.end:t
   b.flash=t;b.log=(burst?'反击 ':marked[i]?'格挡 ':'')+'−'+damage
+ }
+ // Poll the same timestamps as the flight renderer, never use wall-time timers.
+ let nextBlade=0
+ function feedback(t,emit){
+  if(b.mode!=='play'||!Number.isFinite(t))return
+  if(shot&&!shot.landed&&t>=shot.end){
+   shot.landed=true
+   if(t-shot.end<105)emit('IMPACT',t)
+  }
+  if(block&&!block.sent&&t>=block.t){
+   block.sent=true
+   if(t-block.t<100)emit(block.miss?'BREAK':'GUARD',t)
+  }
+  if(shot&&!shot.sent&&t>=shot.start){
+   shot.sent=true
+   if(t-shot.start<100)emit('LAUNCH',t)
+  }
+  while(nextBlade<attacks.length&&t>=attacks[nextBlade].time-375){
+   const a=attacks[nextBlade++]
+   if(b.hp&&b.shield&&t-a.time+375<90)emit('BLADE',t)
+  }
+ }
+ function contactSoon(t,windowMs=380){return shot&&!shot.landed&&shot.end>=t&&shot.end-t<windowMs}
+ function bladeSoon(t){
+  const next=attacks[nextBlade]
+  return b.hp&&next&&next.time-375-t<190&&next.time-375>=t
  }
  function stroke(c,pts,color,width){
   c.strokeStyle=color;c.lineWidth=width;c.beginPath()
@@ -265,6 +291,6 @@ function createBattle(chart,transport){
   if(b.picked.length)text('已装备  '+b.picked.map(i=>skills[i][0]).join('  ·  '),180,528,13,'#84f7eb')
   text('退出挑战',180,589,15,'#e1dbfa')
  }
- return {b,marked,tap,hold,resolve,hud,overlay,effects}
+ return {b,marked,tap,hold,resolve,feedback,contactSoon,bladeSoon,hud,overlay,effects}
 }
 if(typeof module!=='undefined')module.exports=createBattle
