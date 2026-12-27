@@ -267,7 +267,9 @@ function trigger(name,t,g='',offset=0){
 const neon=chart.audio==='neon.mp3'||chart.audio==='trace.mp3'
 const origin=chart.origin||0,[first,second]=chart.drops||(neon?[32,96]:[16,80])
 const cues=[]
-for(const beat of [first,second]){
+const rushes=chart.drops||[first,second]
+const spans=chart.dropLengths||rushes.map(()=>32)
+for(const beat of rushes){
  cues.push([origin+(beat-1)*beatMs,neon||chart.insomnia?'RISE128':'RISE110'],[origin+beat*beatMs,'WIND'])
 }
 let cueIndex=0
@@ -368,7 +370,13 @@ function draw(t,live){
  const kick=Math.exp(-phase*6)*(bar<1?1:.76)
  const phrase=(start,end)=>smooth((beat-start+4)/4)*smooth((end-beat)/1.5)
  const lead=neon?.85:.78,finale=neon?1:.94
- const intensity=live?Math.max(lead*phrase(first,first+32),finale*phrase(second,second+32)):0
+ let intensity=0,runDistance=0,activeDrop=first
+ for(let j=0;j<rushes.length;j++){
+  const start=rushes[j],amp=j===rushes.length-1?finale:lead
+  if(beat>=start-2)activeDrop=start
+  if(live)intensity=Math.max(intensity,amp*phrase(start,start+spans[j]))
+  runDistance+=amp*(ramp(beat-start+4,4)-ramp(beat-start-spans[j]+1.5,1.5))
+ }
  // Integrate the speed envelope so the scenery never jumps or reverses on release.
  function ramp(x,width){
   if(x<=0)return 0
@@ -377,13 +385,13 @@ function draw(t,live){
   return width*u*u*u*(1-u*.5)
  }
  function distance(start){return ramp(beat-start+4,4)-ramp(beat-start-30.5,1.5)}
- const roadBeat=live?beat+1.15*(lead*distance(first)+finale*distance(second)):beat
+ const roadBeat=live?beat+1.15*(runDistance):beat
  const outro=live?smooth((chart.durationMs-t)/1000):0
  const accent=live?outro*(chart.audio==='neon.mp3'&&(Math.floor(beat)===31||Math.floor(beat)===95)?0:kick):0
  // One smooth impulse per kick. No camera movement in breaks without a kick.
  const envelope=phase<.10?smooth(phase/.10):1-smooth((phase-.10)/.68)
  // The drop follows the song clock even if the player hits early, late or misses.
- const dropMs=live?t-origin-(beat<second-2?first:second)*beatMs:Infinity
+ const dropMs=live?t-origin-activeDrop*beatMs:Infinity
  const charge=smooth((dropMs/beatMs+1)/.82)*(1-smooth(dropMs/64))
  const launch=smooth(dropMs/78)*(1-smooth((dropMs-78)/226))
  const burst=dropMs>=0&&dropMs<320
@@ -792,7 +800,7 @@ function draw(t,live){
  }
  if(!live&&!panel&&!power){
   box(16,179,202,42,'#514080')
-  banner(chart.insomnia?(chart.audio==='pulse.mp3'?'切歌 · Insomnia 鼓点':'切歌 · Insomnia 原曲'):'切歌  ·  '+(chart.bpm===128?'霓虹跃迁':'晴空小步')+'  '+chart.bpm,117,205,15,'#fff6b8')
+  banner(chart.insomnia?(chart.audio==='pulse.mp3'?'切歌 · Insomnia 鼓点':chart.audio==='sample'?'切歌 · Insomnia 试听':'切歌 · Insomnia 原曲'):'切歌  ·  '+(chart.bpm===128?'霓虹跃迁':'晴空小步')+'  '+chart.bpm,117,205,15,'#fff6b8')
   box(224,179,120,42,hard?'#a53766':'#514080')
   banner(chart.insomnia?'困难  '+chart.notes.length:chart.bpm===128?(hard?'困难  144  ⇄':'普通  89  ⇄'):'普通  74',284,205,15,'#fff5b4')
   box(27,355,146,38,'#564080')
@@ -966,7 +974,7 @@ function draw(t,live){
   for(let id=1;id<=4;id++)notes.draw(c,id,66+(id-1)*76,294,.77,urban?cityTones[id]:tones[id])
   banner(hard?'看左侧路线，白点到角转向 · 点此换主题':'音符中心到线时滑动  ·  点此换主题',180,332,12)
  }
- const cycle=beat+.5*(distance(first)+distance(second))
+ const cycle=beat+.5*(rushes.length===2?distance(first)+distance(second):runDistance)
  cat.pace(intensity,cycle,charge,launch)
  const age=battle&&battle.b.mode==='ready'?999:t-last,p=age/(live&&hit===5?125:430),pose=cat.pose(t),plus=grade==='PERFECT+',perfect=plus||grade==='PERFECT'
  if((urban||battle&&live)&&p>=0&&p<1){
