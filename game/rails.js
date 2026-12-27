@@ -95,14 +95,6 @@ function makeRails(chart,links){
    return (ui.delta>0?'晚 ':'早 ')+Math.abs(ui.delta)+' ms'
   return ''
  }
- // This clock is derived only from chart timestamps. Early input never
- // accelerates the next cue, and long rests never stretch a beat indefinitely.
- function approach(i,t){
-  if(!a[i])return 0
-  const gap=i?a[i].time-a[i-1].time:beat
-  const span=Math.max(1,Math.min(beat*1.5,gap))
-  return Math.max(0,Math.min(1,1-(a[i].time-t)/span))
- }
  function draw(c,t,i,ui,overlay){
   const {urban,line,notes,colors,quiet,marked,text,route}=ui
   const cyan=urban?'#65f9ed':'#8bfff3',gold='#ffe188',ink=urban?'#101835':'#392950'
@@ -126,15 +118,7 @@ function makeRails(chart,links){
   const steps=ui.steps||(ui.steps=preview(i,ui.trip))
   const visible=steps.length>0&&a[i].time-t<=chart.previewMs+160
   c.save();c.lineJoin='round';c.lineCap='round'
-  const gate=open(i),next=row(i)
-  const progress=approach(i,t)
-  const wave=visible&&ui.trip&&ui.trip.wave(i)
-  const accent=wave&&wave.cat>=0?gold:cyan
-  // The final few pixels merge into the fixed centre arrow. Y is unchanged.
-  function project(l,y){
-   const u=fade((y-line+77)/77)
-   return 180+(X(l,y)-180)*(1-u*u*(3-2*u))
-  }
+  const g=fork[i],gate=open(i),next=row(i)
   if(!overlay){
   // Three raised decks. The camera, decks, note centres and jump
   // endpoints use the same cross-sections at the horizon, line and feet.
@@ -191,6 +175,23 @@ function makeRails(chart,links){
     path(deck,ink,0,true)
    }
    c.globalAlpha=1
+   const litStar=t-ringAt<=8*beat+15&&(unlit&(1<<(l+1)))
+   path([[x-32,line],[x+32,line]],ink,8)
+   path([[x-32,line],[x+32,line]],lit?col:'#8497ba',lit?4:2)
+   const r=lit?7:5
+   for(const side of [-1,1]){
+    const a=x+side*37
+    path([[a-r,line-r],[a,line],[a-r,line+r]].map(([xx,y])=>[a+(a-xx)*side,y]),lit?col:'#8396b8',2)
+   }
+   const wave=state.rings&&unlit===0?fade(1-(t-ringAt)/330):0
+   const s=litStar?6:3+wave*3
+   const y=line+10
+   path([[x,y-s],[x+s*.31,y-s*.31],[x+s,y],[x+s*.31,y+s*.31],[x,y+s],[x-s*.31,y+s*.31],[x-s,y],[x-s*.31,y-s*.31]],litStar||wave>0?gold:'#8193ae',0,true)
+   if(wave&&!quiet){
+    c.globalAlpha=wave*.77
+    path([[x-32,y+4],[x+32,y+4]],gold,1.5)
+    c.globalAlpha=1
+   }
   }
   c.globalAlpha=1
   // Never show the unchosen return direction. Both paths share the vertical note.
@@ -201,25 +202,27 @@ function makeRails(chart,links){
    if(f&&end>f.start&&!chosen[f.start])break
    end++
   }
-  function laneX(j,y){return project(row(j),y)}
+  function laneX(j,y){
+   const f=fork[j]
+   if(f&&j===f.start+1){
+    const q=chosen[f.start]
+    if(!q)return 180
+    return X(q.side,y)
+   }
+   return X(row(j),y)
+  }
+  // The near segment ends on the active judgement mark. A lane change
+  // bends between its two arrows, never across the judgement line.
   function ribbon(x0,y0,x1,y1,rank,color){
    const h=y0-y1
    if(h<=2)return
-   const bend=Math.min(h*.40,48),w=rank<2?3:2
-   const alpha=fade((y1-184)/28)
-   const start=[.40,.33,.23,.13][rank],finish=[.72,.60,.34,.19][rank]
-   c.globalAlpha=alpha*(start+(finish-start)*progress)
+   const power=[.82,.94,.57,.30][rank]
+   c.globalAlpha=power*fade((y1-184)/28)*(rank?1:fade(h/39))
+   const bend=Math.min(h*.40,48),w=rank<2?3.4:2.4
    c.beginPath();c.moveTo(x0,y0)
    c.bezierCurveTo(x0,y0-bend,x1,y1+bend,x1,y1)
-   c.strokeStyle=ink;c.lineWidth=w+2;c.stroke()
+   c.strokeStyle=ink;c.lineWidth=w+3;c.stroke()
    c.strokeStyle=color;c.lineWidth=w;c.stroke()
-   // Illuminate only the travelled fraction of the incoming curve.
-   if(rank===0&&progress>0){
-    c.save();c.beginPath();c.rect(0,y1,360,h*progress);c.clip()
-    c.globalAlpha=alpha;c.beginPath();c.moveTo(x0,y0)
-    c.bezierCurveTo(x0,y0-bend,x1,y1+bend,x1,y1)
-    c.strokeStyle=color;c.lineWidth=4;c.stroke();c.restore()
-   }
   }
   for(let k=steps.length-1;k>=0;k--){
    const j=i+k
@@ -232,15 +235,13 @@ function makeRails(chart,links){
     }
    }else{
     const x=laneX(j,y)
-    ribbon(k?laneX(j-1,py):180,py,x,y,k,k===0?accent:k===1?cyan:'#badfe8')
+    ribbon(k?laneX(j-1,py):X(row(j),line),py,x,y,k,k<2?cyan:'#badfe8')
    }
   }
   for(let j=end-1;j>=i;j--){
    const y=Y(j),x=laneX(j,y),focus=j===i,rank=j-i
-   const dissolve=fade((line-y-35)/31)
-   if(!dissolve)continue
-   const z=(focus?.85:rank===1?.76:.68)*(.87+.13*fade((y-184)/238))*(.60+.40*dissolve)
-   c.globalAlpha=fade((y-184)/29)*(focus?.83:rank===1?.66:rank===2?.45:rank===3?.32:.21)*dissolve
+   const z=(focus?.94:rank===1?.83:.75)*(.87+.13*fade((y-184)/238))
+   c.globalAlpha=fade((y-184)/29)*(focus?1:rank===1?.84:rank===2?.62:rank===3?.46:.28)*(focus?1-.66*fade((y-429)/18):1)
    const wave=ui.trip&&ui.trip.wave(j)
    if(wave&&wave.storm&&!open(j))ui.trip.storm(c,X(row(j-1),y),y,.77*z)
    if(open(j)){
@@ -256,7 +257,7 @@ function makeRails(chart,links){
    }else{
     const k=id(direction(j))
     const cat=wave&&wave.cat>=0
-    if(notes)notes.draw(c,k,x,y,z,cat?gold:wave&&k===1?cyan:colors[k],focus?.42:0,quiet,cat?ui.trip:null,wave)
+    if(notes)notes.draw(c,k,x,y,z,cat?gold:wave&&k===1?cyan:colors[k],focus?1:0,quiet,cat?ui.trip:null,wave)
 
    }
    if(marked&&marked[j]){
@@ -264,52 +265,50 @@ function makeRails(chart,links){
     dot(sx,sy,8,ink);text('★',sx,sy+4,12,gold)
    }
   }
-  c.restore();return
-  }
-  // One fixed focal point at judgement height. The shrinking time interval
-  // is encoded by a filling rim, not by flashing or a change of arrow size.
-  const y=line
-  function arrowAt(x,dir,col,r,w){
-   c.save();c.translate(x,y)
-   c.rotate({UP:0,DOWN:Math.PI,LEFT:-Math.PI/2,RIGHT:Math.PI/2}[dir])
-   path([[0,r],[0,-r]],col,w)
-   path([[-r*.79,-r*.23],[0,-r],[r*.79,-r*.23]],col,w)
-   c.restore()
-  }
-  path([[29,y],[331,y]],ink,6)
-  path([[29,y],[331,y]],'#8193b6',1.8)
-  // Carry the three-road collection state on the same baseline.
-  for(let k=0;k<3;k++){
-   const lit=t-ringAt<=8*beat+15&&(unlit&(1<<k))
-   dot(16+k*7,y,2.1,lit?gold:'#778aa9')
-  }
+  c.globalAlpha=1
   if(visible){
-   const col=accent
-   const left=gate?(ui.trip&&ui.trip.offer(i)>=0?'← 磁爪':'← 充能'):['左路','中路','右路'][next+1]
-   if(gate){
-    const equip=ui.trip&&ui.trip.offer(i)>=0
-    caption(left,104,y,82,cyan,14)
-    caption(equip?'护盾 →':'高分 →',256,y,82,gold,14)
-   }else{
-    caption(left,129,y,43,col,13)
-    if(route)caption(route.title,69,y,61,'#bdcde5',12)
-    for(let k=1;k<steps.length;k++){
-     const step=steps[k],x=193+34*k
-     dot(x,y,13,ink)
-     if(step.choice){text('↔',x,y+5,16,gold);break}
-     arrowAt(x,step.dir,['', '#e4effa','#b6c8dd','#899fbe'][k],7,2.4)
+   const dy=line-Y(i)
+   if(dy>0&&dy<90){
+    for(const l of gate?[-1,1]:[next]){
+     const x=X(l,line),w=11+dy*.24
+     path([[x-w,line],[x+w,line]],'#fff',2)
     }
    }
-   dot(180,y,25,ink)
-   dot(180,y,21.5,'#405574')
-   dot(180,y,18,ink)
-   if(progress>0){
-    c.beginPath();c.arc(180,y,20,-Math.PI/2,Math.PI*(2*progress-.5))
-    c.lineWidth=3.5;c.strokeStyle=col;c.stroke()
-   }
-   if(gate)text('↔',180,y+7,22,col)
-   else arrowAt(180,steps[0].dir,col,10,3.8)
   }
+  c.restore();return
+  }
+  // Hints stay in the gutter beneath the line, outside all three note columns.
+  if(visible&&!gate){
+   const y=458
+   // Keep the first cell stationary. The player can read the entire
+   // phrase in one place without following the moving sprites.
+   pill(180,y,316,34,ink)
+   const lead=route?route.title:'下一拍'
+   text(lead,57,y+5,13,'#c7daee')
+   function arrowAt(x,dir,col,strong){
+    c.save();c.translate(x,y)
+    c.rotate({UP:0,DOWN:Math.PI,LEFT:-Math.PI/2,RIGHT:Math.PI/2}[dir])
+    const r=strong?8:6.7,w=strong?3:2.35
+    path([[0,r],[0,-r]],col,w)
+    path([[-r*.79,-r*.23],[0,-r],[r*.79,-r*.23]],col,w)
+    c.restore()
+   }
+   for(let k=0;k<steps.length;k++){
+    const step=steps[k],x=119+k*61
+    if(k===0)pill(x,y,62,27,cyan)
+    else if(k>1)dot(x-30,y,1.35,'#687999')
+    const col=[ink,'#f1f8ff','#bfd1e0','#99adc4'][k]
+    if(step.choice){text('任选',x,y+5,13,gold);break}
+    text(['左','中','右'][step.lane+1]+(k?'':'路'),x-10,y+5,k?13:14,col)
+    arrowAt(x+(k?10:17),step.dir,col,!k)
+   }
+  }else if(visible&&g&&ui.trip&&ui.trip.offer(g.start)>=0){
+   caption('磁爪补救   ←   任选   →   护盾挡雷',180,459,266,'#fff')
+  }else if(visible&&gate){
+   caption('←  3 命中   +25% 星光',103,459,144,cyan)
+   caption('3 Perfect   +2500  →',257,459,144,gold)
+  }
+  else if(i<4)caption('左右换轨  ·  上下原轨  ·  任意位置滑',180,459,239,'#fff')
   c.restore()
  }
  function home(c,t,ui){
@@ -335,7 +334,7 @@ function makeRails(chart,links){
    title('玩法指南',180,73,28,white)
    const tips=[['01   跟着鼓点转向','按住屏幕任意位置，箭头中心到线时','向箭头方向滑一小段。连续转向不用抬手。'],
     ['02   飞行救援','左右滑躲开红色雷云，金色 ↑ 上滑接猫。','起飞和落地时仍然看同一条判定线。'],
-    ['03   四拍预览','盯住判定线中央，光环合拢时按箭头滑。','右侧小箭头预告后续方向，↔ 左右任选。'],
+    ['03   四拍预览','从左往右看，青色是下一拍。字代表落点，','箭头代表手势。双箭头任选一边。'],
     ['04   护送回家','落地后跟拍送猫回家，Perfect 进度翻倍。','在猫舍选一只搭档，下局救援获得加成。']]
    tips.forEach(([h,a,b],i)=>{
     const y=100+i*98
@@ -346,6 +345,6 @@ function makeRails(chart,links){
   }
   c.restore()
  }
- return {approach,preview,feedback,leap:t=>Math.abs(from-to)>.08?Math.sin(Math.PI*Math.min(1,Math.max(0,(t-at)/174))):0,home,reset,hit,accept,bot,offset,draw,row,direction,open,gates,stats:()=>({...state})}
+ return {preview,feedback,leap:t=>Math.abs(from-to)>.08?Math.sin(Math.PI*Math.min(1,Math.max(0,(t-at)/174))):0,home,reset,hit,accept,bot,offset,draw,row,direction,open,gates,stats:()=>({...state})}
 }
 if(typeof module!=='undefined')module.exports=makeRails

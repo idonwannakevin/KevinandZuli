@@ -1072,7 +1072,7 @@ function draw(t,live){
  const cycle=beat+.5*(rushes.length===2?distance(first)+distance(second):runDistance)
  cat.pace(intensity,cycle,charge,launch)
  const age=battle&&battle.b.mode==='ready'?999:t-last,p=age/(live&&hit===5?125:430),pose=cat.pose(t),plus=grade==='PERFECT+',perfect=plus||grade==='PERFECT'
- const hitX=180
+ const hitX=tri?180+95*rails.row(index-1):180
  if((urban||battle&&live)&&p>=0&&p<1){
   c.save()
   c.globalAlpha=Math.min(1,(1-p)*3)
