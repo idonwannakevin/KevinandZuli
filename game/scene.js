@@ -77,17 +77,16 @@ function draw(t,live){
  const p=(t-last)/430,pose=cat.pose(t)
  if(p>=0&&p<1){
  banner(grade==='AUTO'?label[hit]:grade||label[hit],180,146-15*p,21,'#fff4b6')
- c.globalAlpha=1-p
- for(let i=0;i<14;i++){
- let x=180+Math.cos(i*.449)*(20+97*p),y=(live?422:530)+Math.sin(i*.449)*53*p
- spark(x,y,9,colors[hit]);spark(x,y,5,'#fff')
+ if(live&&hit!==5&&p<.65){
+  c.globalAlpha=1-p/.65
+  for(let i=0;i<10;i++){
+   const x=180+(i%2?1:-1)*(24+125*p),y=422+(i%5-2)*22*p
+   spark(x,y,8,colors[hit]);spark(x,y,4,'#fff')
+  }
+  c.globalAlpha=1
  }
- c.globalAlpha=1
  }
- if(pose.row===1||pose.row===2){
- for(let i=0;i<7;i++)spark(180+(i-3)*15,589+Math.cos(t*.024+i)*4,5,'#fff9dc')
- }
- cat.draw(c,180,594,t,1,!live&&t-last>750)
+ cat.draw(c,180,594,t)
  if(grade.startsWith('PERFECT')&&p>=0&&p<.6)spark(180+pose.x,559+pose.y,14*(1-p),'#fffadb')
  banner(label[pose.row],180,622,14)
 }

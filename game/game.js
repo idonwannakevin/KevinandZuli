@@ -3,9 +3,8 @@ const canvas=wx.createCanvas(),img=wx.createImage(),audio=wx.createInnerAudioCon
 const info=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync()
 canvas.width=720;canvas.height=1280
 audio.src='happy.mp3'
-const look=wx.createImage();look.src='look.png'
 const bg=wx.createImage();bg.src='sky.png'
-const s=scene(canvas,img,chart,make(img,look),bg)
+const s=scene(canvas,img,chart,make(img),bg)
 let live=false,ready=false
 const practiceStart=Date.now()
 function time(){return live?audio.currentTime*1000:Date.now()-practiceStart}
