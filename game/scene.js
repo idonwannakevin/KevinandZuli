@@ -119,9 +119,19 @@ function draw(t,live){
  const phase=beat%1,bar=beat%4
  const kick=Math.exp(-phase*6)*(bar<1?1:.76)
  const phrase=(start,end)=>smooth((beat-start+4)/4)*smooth((end-beat)/1.5)
- const intensity=live?(chart.audio==='neon.mp3'?
-  Math.max(.85*phrase(32,64),phrase(96,128)):
-  Math.max(.78*phrase(16,48),.94*phrase(80,112))):0
+ const neon=chart.audio==='neon.mp3'
+ const first=neon?32:16,second=neon?96:80
+ const lead=neon?.85:.78,finale=neon?1:.94
+ const intensity=live?Math.max(lead*phrase(first,first+32),finale*phrase(second,second+32)):0
+ // Integrate the speed envelope so the scenery never jumps or reverses on release.
+ function ramp(x,width){
+  if(x<=0)return 0
+  if(x>=width)return x-width/2
+  const u=x/width
+  return width*u*u*u*(1-u*.5)
+ }
+ function distance(start){return ramp(beat-start+4,4)-ramp(beat-start-30.5,1.5)}
+ const roadBeat=live?beat+1.15*(lead*distance(first)+finale*distance(second)):beat
  const outro=live?smooth((chart.durationMs-t)/1000):0
  const accent=live?outro*(chart.audio==='neon.mp3'&&(Math.floor(beat)===31||Math.floor(beat)===95)?0:kick):0
  // One smooth impulse per kick. No camera movement in breaks without a kick.
@@ -238,6 +248,34 @@ function draw(t,live){
   }
   c.restore()
  }
+ // Perspective streaks confined to the margins, with a break at the hit line.
+ if(intensity>0){
+  c.save()
+  const boost=intensity*(camera?1:.58)
+  for(const side of [-1,1]){
+   c.save();c.translate(180,176);c.scale(side,1)
+   for(let j=0;j<20;j++){
+    const near=j>=8
+    const f=(roadBeat*(.34+.035*(j%4))+j*.618+(side>0?.13:0))%1
+    const slope=near?.185+.026*(j%11):.58+.061*(j%7)
+    const start=near?278:Math.max(100,68/slope)
+    const end=near?510:Math.min(221,205/slope)
+    const d=start+(end-start)*f*f
+    const tail=Math.max(start,d-(near?100:64)*(.55+.45*f)*(.8+.34*accent))
+    const w=(.65+f*1.6)*(j%3===0?1.32:.78)
+    const x=d*slope,y=tail*slope
+    const a=boost*smooth(f*3)*smooth((1-f)*6)*(.62+.31*accent)
+    c.globalAlpha=a
+    poly([[y,tail],[x-w,d],[x+w,d]],j%3===0?'#fff5a9':j%3===1?'#8efaff':'#ffffff')
+    if(j%3===0){
+     c.globalAlpha=a*.85
+     poly([[y+5,tail],[x+4,d],[x+6,d]],'#fff')
+    }
+   }
+   c.restore()
+  }
+  c.restore()
+ }
  // The clouds land on the kick and spring back, independent of note density.
  if(live||power){
   const downbeat=bar<1?1.35:1
@@ -280,7 +318,7 @@ function draw(t,live){
   }
  }
  for(let i=0;i<10;i++){
-  let u=((beat+i)%10/10)**2,y=176+464*u,w=10+218*u
+  let u=((roadBeat+i)%10/10)**2,y=176+464*u,w=10+218*u
   rect(180-w,y,w*2,1+2*u,'#ffffff65')
   for(let side of [-1,1]){
    let x=180+side*(w+10*u)
@@ -455,6 +493,24 @@ function draw(t,live){
   for(let i=0;i<12;i++){
    const f=(i/12+beat*.24)%1
    spark(180+pose.x+(i%2?-1:1)*(36+15*Math.sin(6*f+i)),600+pose.y-f*100,2+4*Math.sin(Math.PI*f),i%3?'#fffac4':'#fff')
+  }
+  c.restore()
+ }
+ // Alternate short ground trails with the paws. Skip airborne and miss poses.
+ if(intensity>0&&pose.row!==1&&pose.row!==5){
+  c.save()
+  for(const side of [-1,1]){
+   const f=(beat+(side<0?.5:0))%1
+   const x=180+pose.x+side*16,y=586
+   const dx=side*(15+42*f)-pose.x*.34
+   c.globalAlpha=intensity*(1-f)*.94
+   poly([[x-5,y],[x+5,y],[x+dx,y+34+64*f]],power?'#71faff':'#ffce67')
+   poly([[x-2,y],[x+2,y],[x+dx*.87,y+29+55*f]],'#fff')
+   for(let k=0;k<3;k++){
+    const u=(f+k*.18)%1
+    c.globalAlpha=intensity*(1-u)
+    spark(x+side*(12+u*(19+8*k)),y+u*52-10*Math.sin(u*Math.PI),6-3*u,k?'#fff':'#ffe076')
+   }
   }
   c.restore()
  }
