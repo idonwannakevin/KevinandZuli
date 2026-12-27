@@ -39,11 +39,11 @@ module.exports={
     },
     {
       "time": 4688,
-      "direction": "RIGHT"
+      "direction": "DOWN"
     },
     {
       "time": 5156,
-      "direction": "DOWN"
+      "direction": "LEFT"
     },
     {
       "time": 5625,
@@ -55,7 +55,7 @@ module.exports={
     },
     {
       "time": 7031,
-      "direction": "LEFT"
+      "direction": "DOWN"
     },
     {
       "time": 7500,
@@ -63,7 +63,7 @@ module.exports={
     },
     {
       "time": 7969,
-      "direction": "RIGHT"
+      "direction": "LEFT"
     },
     {
       "time": 8438,
@@ -107,19 +107,19 @@ module.exports={
     },
     {
       "time": 12656,
-      "direction": "UP"
+      "direction": "RIGHT"
     },
     {
       "time": 13125,
-      "direction": "LEFT"
-    },
-    {
-      "time": 13594,
       "direction": "UP"
     },
     {
+      "time": 13594,
+      "direction": "DOWN"
+    },
+    {
       "time": 14062,
-      "direction": "RIGHT"
+      "direction": "LEFT"
     },
     {
       "time": 14531,
@@ -139,7 +139,7 @@ module.exports={
     },
     {
       "time": 16172,
-      "direction": "RIGHT"
+      "direction": "UP"
     },
     {
       "time": 16406,
@@ -163,7 +163,7 @@ module.exports={
     },
     {
       "time": 18047,
-      "direction": "UP"
+      "direction": "RIGHT"
     },
     {
       "time": 18750,
@@ -171,7 +171,7 @@ module.exports={
     },
     {
       "time": 19219,
-      "direction": "RIGHT"
+      "direction": "DOWN"
     },
     {
       "time": 19688,
@@ -183,11 +183,11 @@ module.exports={
     },
     {
       "time": 20156,
-      "direction": "DOWN"
+      "direction": "RIGHT"
     },
     {
       "time": 20391,
-      "direction": "UP"
+      "direction": "DOWN"
     },
     {
       "time": 20625,
@@ -211,7 +211,7 @@ module.exports={
     },
     {
       "time": 22969,
-      "direction": "RIGHT"
+      "direction": "LEFT"
     },
     {
       "time": 23438,
@@ -223,11 +223,11 @@ module.exports={
     },
     {
       "time": 23906,
-      "direction": "LEFT"
+      "direction": "UP"
     },
     {
       "time": 24375,
-      "direction": "UP"
+      "direction": "DOWN"
     },
     {
       "time": 24844,
@@ -239,11 +239,11 @@ module.exports={
     },
     {
       "time": 25312,
-      "direction": "DOWN"
+      "direction": "UP"
     },
     {
       "time": 25547,
-      "direction": "UP"
+      "direction": "RIGHT"
     },
     {
       "time": 26250,
@@ -251,7 +251,7 @@ module.exports={
     },
     {
       "time": 26719,
-      "direction": "RIGHT"
+      "direction": "DOWN"
     },
     {
       "time": 27188,
@@ -271,7 +271,7 @@ module.exports={
     },
     {
       "time": 28125,
-      "direction": "LEFT"
+      "direction": "RIGHT"
     },
     {
       "time": 28594,
@@ -279,7 +279,7 @@ module.exports={
     },
     {
       "time": 29062,
-      "direction": "RIGHT"
+      "direction": "LEFT"
     },
     {
       "time": 29531,
@@ -303,11 +303,11 @@ module.exports={
     },
     {
       "time": 32344,
-      "direction": "UP"
+      "direction": "RIGHT"
     },
     {
       "time": 32812,
-      "direction": "RIGHT"
+      "direction": "UP"
     },
     {
       "time": 33281,
@@ -315,7 +315,7 @@ module.exports={
     },
     {
       "time": 33750,
-      "direction": "UP"
+      "direction": "RIGHT"
     },
     {
       "time": 34219,
@@ -323,7 +323,7 @@ module.exports={
     },
     {
       "time": 34688,
-      "direction": "RIGHT"
+      "direction": "DOWN"
     },
     {
       "time": 35625,
@@ -335,11 +335,11 @@ module.exports={
     },
     {
       "time": 36562,
-      "direction": "DOWN"
+      "direction": "RIGHT"
     },
     {
       "time": 37031,
-      "direction": "RIGHT"
+      "direction": "LEFT"
     },
     {
       "time": 37500,
@@ -355,7 +355,7 @@ module.exports={
     },
     {
       "time": 38672,
-      "direction": "RIGHT"
+      "direction": "UP"
     },
     {
       "time": 39375,
@@ -363,7 +363,7 @@ module.exports={
     },
     {
       "time": 39844,
-      "direction": "UP"
+      "direction": "DOWN"
     },
     {
       "time": 40312,
@@ -391,11 +391,11 @@ module.exports={
     },
     {
       "time": 42656,
-      "direction": "UP"
+      "direction": "LEFT"
     },
     {
       "time": 43125,
-      "direction": "LEFT"
+      "direction": "UP"
     },
     {
       "time": 43594,
@@ -403,7 +403,7 @@ module.exports={
     },
     {
       "time": 44062,
-      "direction": "LEFT"
+      "direction": "UP"
     },
     {
       "time": 44531,
@@ -411,7 +411,7 @@ module.exports={
     },
     {
       "time": 45000,
-      "direction": "UP"
+      "direction": "LEFT"
     },
     {
       "time": 45469,
@@ -423,7 +423,7 @@ module.exports={
     },
     {
       "time": 46172,
-      "direction": "RIGHT"
+      "direction": "UP"
     },
     {
       "time": 46406,
@@ -431,7 +431,7 @@ module.exports={
     },
     {
       "time": 46641,
-      "direction": "RIGHT"
+      "direction": "DOWN"
     },
     {
       "time": 46875,
@@ -443,11 +443,11 @@ module.exports={
     },
     {
       "time": 47578,
-      "direction": "LEFT"
+      "direction": "DOWN"
     },
     {
       "time": 47812,
-      "direction": "DOWN"
+      "direction": "LEFT"
     },
     {
       "time": 48047,
@@ -459,7 +459,7 @@ module.exports={
     },
     {
       "time": 48750,
-      "direction": "LEFT"
+      "direction": "DOWN"
     },
     {
       "time": 49219,
@@ -479,7 +479,7 @@ module.exports={
     },
     {
       "time": 50391,
-      "direction": "UP"
+      "direction": "RIGHT"
     },
     {
       "time": 50625,
@@ -511,7 +511,7 @@ module.exports={
     },
     {
       "time": 53203,
-      "direction": "UP"
+      "direction": "LEFT"
     },
     {
       "time": 53438,
@@ -583,15 +583,15 @@ module.exports={
     },
     {
       "time": 58594,
-      "direction": "UP"
+      "direction": "DOWN"
     },
     {
       "time": 59062,
-      "direction": "RIGHT"
+      "direction": "UP"
     },
     {
       "time": 59531,
-      "direction": "UP"
+      "direction": "RIGHT"
     }
   ],
   "difficulty": "hard"
