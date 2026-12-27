@@ -18,30 +18,30 @@ function createNotes(createImage, map){
  }
  load()
  function next(){selected=(selected+1)%themes.length;load()}
+ // The arrow centre is the timing anchor. The collectible stays secondary.
  function draw(c,id,x,y,scale,color){
   const theme=themes[selected],img=cache[theme.id]
   c.save();c.translate(x,y);c.scale(scale,scale)
-  const ink='#362052'
-  function bar(w,h,dy,shade){
-   c.fillStyle=shade;c.fillRect(-w/2,dy-h,w,h)
+  function pill(w,h,r,col){
+   c.fillStyle=col;c.beginPath()
+   c.moveTo(-w+r,-h);c.lineTo(w-r,-h);c.quadraticCurveTo(w,-h,w,-h+r)
+   c.lineTo(w,h-r);c.quadraticCurveTo(w,h,w-r,h)
+   c.lineTo(-w+r,h);c.quadraticCurveTo(-w,h,-w,h-r)
+   c.lineTo(-w,-h+r);c.quadraticCurveTo(-w,-h,-w+r,-h);c.fill()
   }
-  bar(92,8,0,ink);bar(86,4,-2,color);bar(76,2,-2,'#fffde8')
-  const ready=theme.ready
-  if(ready){
+  const ink='#282647'
+  pill(43,21,14,ink);pill(40.5,18.5,12,color)
+  if(theme.ready){
    const cell=img.width/4
-   const h=theme.height||58
-   const w=h*cell/img.height
    c.imageSmoothingEnabled=true
-   c.drawImage(img,cell*(id-1),0,cell,img.height,-20-w/2,-29-h/2,w,h)
+   c.drawImage(img,cell*(id-1),0,cell,img.height,-38,-15,23,30)
   }
-  c.translate(ready?22:0,-25)
-  for(const [r,col] of [[21,ink],[18,color],[15,'#fffbef']]){
-   c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=col;c.fill()
-  }
+  c.fillStyle='#35315c66'
+  c.fillRect(20,-1.5,15,3)
   c.rotate([0,0,Math.PI,-Math.PI/2,Math.PI/2][id])
-  c.beginPath()
-  for(const [a,b] of [[-13,-1],[0,-14],[13,-1],[8,4],[4,0],[4,12],[-4,12],[-4,0],[-8,4]])c.lineTo(a,b)
-  c.closePath();c.fillStyle=ink;c.fill()
+  c.lineWidth=6.5;c.lineCap='round';c.lineJoin='round';c.strokeStyle=ink
+  c.beginPath();c.moveTo(0,11);c.lineTo(0,-11)
+  c.moveTo(-10,-1);c.lineTo(0,-11);c.lineTo(10,-1);c.stroke()
   c.restore()
  }
  function icon(c,i,x,y){

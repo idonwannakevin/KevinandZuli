@@ -43,6 +43,29 @@ function finish(){
  }
  panel='result';touch=null;pickup.clear();last=-999;grade='';cat.play('RUN',0)
 }
+// Keep motor feedback independent of sound, scoring and rendering.
+const motorKey='cloudcat.haptics.v1'
+const nativeMotor=typeof wx!=='undefined'&&typeof wx.vibrateShort==='function'
+const webMotor=typeof navigator!=='undefined'&&typeof navigator.vibrate==='function'
+let vibration=true,lastBuzz=-Infinity,lastWall=-Infinity,previousPerfect=-Infinity,chain=0
+try{vibration=storage.get(motorKey)!=='off'}catch(e){}
+function buzz(t,strong){
+ if(!vibration||finished||(!nativeMotor&&!webMotor))return
+ const now=Date.now()
+ if(!strong){
+  chain=t-previousPerfect<620?chain+1:1
+  previousPerfect=t
+ }
+ const cooldown=strong||chain<3?400:780
+ if(t-lastBuzz<cooldown||now-lastWall<cooldown)return
+ if(!strong&&(auto||cues.some(([stamp,type])=>type==='WIND'&&Math.abs(t-stamp)<440)))return
+ try{
+  lastBuzz=t;lastWall=now
+  if(nativeMotor)wx.vibrateShort({type:strong?'heavy':'light',fail:()=>{}})
+  else navigator.vibrate(strong?32:10)
+ }catch(e){}
+}
+const tones=['','#ffe09b','#94e3eb','#c7b9fa','#ffb9c9']
 const cameraKey='cloudcat.camera.v1'
 let camera=true
 try{camera=storage.get(cameraKey)!=='off'}catch(e){}
@@ -54,6 +77,12 @@ function menu(x,y,t){
  if(previewEnd>t){
   if(y>595&&x>110&&x<250){previewEnd=-1;return true}
   return false
+ }
+ if(t-last>430&&x>=12&&x<=116&&y>=127&&y<=168){
+  if(!nativeMotor&&!webMotor)return true
+  vibration=!vibration
+  try{storage.set(motorKey,vibration?'on':'off')}catch(e){}
+  touch=null;return true
  }
  if(t-last>430&&x>=244&&x<=348&&y>=127&&y<=168){
   camera=!camera
@@ -82,10 +111,11 @@ function clearRush(){
  cueIndex=0
  if(sound&&sound.stopRush)sound.stopRush()
 }
-function reset(a){clearRush();run=blank();panel="";finished=false;previewEnd=-1;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
+function reset(a){chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
  while(!finished&&cueIndex<cues.length&&t>=cues[cueIndex][0]){
   const [stamp,name]=cues[cueIndex++],late=t-stamp
+  if(name==='WIND'&&late<80)buzz(t,true)
   if(sound&&late<(name==='WIND'?70:90))sound.play(name,late)
  }
  while(index<chart.notes.length){
@@ -106,6 +136,8 @@ function input(dir,t,live){
  const ok=n.direction===dir
  const g=ok?['PERFECT+','PERFECT','GREAT','GOOD'][chart.windowsMs.findIndex(w=>error<=w)]:'方向错误'
  if(ok)award(dir,g,n.time)
+ if(ok&&(g==="PERFECT"||g==="PERFECT+"))buzz(t,false)
+ else chain=0
  trigger(ok?dir:'MISS',t,g,t-n.time)
 }
 function down(x,y,t){touch=swipeTools.startSwipe(x,y,t)}
@@ -217,7 +249,7 @@ function draw(t,live){
   for(const side of [-1,1]){
    for(let i=0;i<6;i++){
     const a=180+side*(4+i),b=180+side*(111+20*i)
-    c.globalAlpha=mix*(.71+.2*pulse)
+    c.globalAlpha=mix*(.44+.10*pulse)
     poly([[a,176],[a+side*1.1,176],[b+side*21,640],[b,640]],rainbow[side===1?i:5-i])
    }
    for(let i=0;i<5;i++){
@@ -230,7 +262,7 @@ function draw(t,live){
   // An activation wave and a gentler pulse every four beats.
   const wave=(elapsed/beatMs)%4
   if(wave<1){
-   c.globalAlpha=mix*(1-wave)
+   c.globalAlpha=mix*(1-wave)*.42
    const z=wave**1.5
    rect(170-222*z,176+464*z,20+444*z,2+5*z,'#fffae4')
   }
@@ -256,11 +288,11 @@ function draw(t,live){
     const echo=Math.max(0,1-Math.abs(u-chase+.55)/.12)*intensity
     const light=Math.min(1,accent*1.25+outro*(crest+.7*echo))
     const strip=(width,col)=>poly([[x-width,y],[x+width,y],[z+width,b],[z-width,b]],col)
-    c.globalAlpha=.87;strip(w+1.4,'#493980')
+    c.globalAlpha=.78;strip(w+1.4,'#493980')
     c.globalAlpha=.36+.64*light;strip(w,intensity>.5?hue:mix>.5?'#7ffbff':'#ffcb64')
     c.globalAlpha=light;strip(w*.6,'#fffff0')
     if(light>.25){
-     c.globalAlpha=light*(.17+.18*intensity);strip(w*2.15,hue)
+     c.globalAlpha=light*(.10+.10*intensity);strip(w*2.15,hue)
      c.globalAlpha=light
      if(j%3===1||crest>.72)spark((x+z)/2,(y+b)/2,w*(1.15+light+intensity),'#fffdec')
     }
@@ -272,7 +304,7 @@ function draw(t,live){
  // Perspective streaks confined to the margins, with a break at the hit line.
  if(intensity>0){
   c.save()
-  const boost=intensity*(camera?1:.58)*(1-.68*charge)
+  const boost=intensity*(camera ? .72 : .32)*(1-.68*charge)
   for(const side of [-1,1]){
    c.save();c.translate(180,176);c.scale(side,1)
    for(let j=0;j<20;j++){
@@ -340,14 +372,14 @@ function draw(t,live){
  }
  for(let i=0;i<10;i++){
   let u=((roadBeat+i)%10/10)**2,y=176+464*u,w=10+218*u
-  rect(180-w,y,w*2,1+2*u,'#ffffff65')
+  if(!live||y>454)rect(180-w,y,w*2,1+2*u,'#ffffff65')
   for(let side of [-1,1]){
    let x=180+side*(w+10*u)
    if(!live){spark(x,y,2+13*u,'#ffb152');spark(x,y,1+9*u,'#fffbe2')}
-   if(i%2===0)spark(180+side*w*.76,y,2+5*u,'#fff7ff91')
+   if(i%2===0&&(!live||w>85))spark(180+side*w*.76,y,2+5*u,'#fff7ff91')
   }
  }
- for(let i=0;i<18;i++)spark((i*131+beat*4)%360,120+(i*71+beat*7)%510,2+2*Math.sin(i+beat),'#fffef2')
+ for(let i=0;i<(live?4:18);i++)spark((i*131+beat*4)%360,120+(i*71+beat*7)%510,2+2*Math.sin(i+beat),'#fffef2')
  // End the world transform before drawing any gameplay or HUD coordinates.
  c.restore()
  function banner(str,x,y,size,color='#fff'){
@@ -385,42 +417,54 @@ function draw(t,live){
  if(!live&&!power&&!panel){banner('云团  ·  动作练习',180,73,12);rect(43,85,84,28,'#51408099');rect(233,85,84,28,'#51408099');banner('自动演示',85,106,14);banner('手动试拍',275,106,14)}
  if(!live&&!panel&&!power){
   if(t-last>430){
+   box(12,133,104,28,'#514080')
+   banner(nativeMotor||webMotor?(vibration?'震动 · 开':'震动 · 关'):'震动不可用',64,152,13)
    box(244,133,104,28,'#514080')
    banner(camera?'镜头律动 · 开':'镜头律动 · 关',296,152,13)
   }
   box(129,84,102,31,'#643e87')
   banner('节奏校准',180,105,14)
  }
- rect(30,416,300,12,'#514080');rect(30,418,300,8,'#ef9c60');rect(30,420,300,4,'#fffedd')
- for(let x of [30,330]){
-  spark(x,422,23,'#473476');spark(x,422,19,'#ffbf47');spark(x,422,11+pulse*5+accent*4,'#ffffed')
- }
  if(live){
+  // A quiet runway masks crossing scenery, independent of the camera zoom.
+  const shade=c.createLinearGradient(0,166,0,456)
+  shade.addColorStop(0,'#29274700');shade.addColorStop(.14,'#29274777')
+  shade.addColorStop(.89,'#29274788');shade.addColorStop(1,'#29274700')
+  rect(126,166,108,290,shade)
   const next=chart.notes[index]
-  if(next){
-   const q=(next.time-t)/(hard&&index>0?Math.min(beatMs,next.time-chart.notes[index-1].time):beatMs)
-   if(q>=0&&q<1){
-    const tint=colors[names.indexOf(next.direction)]
-    for(const side of [-1,1]){
-     const x=180+side*(48+96*q)
-     spark(x,422,13,tint);spark(x,422,7,'#fff')
-    }
-   }
+  const dt=next?next.time-t:Infinity
+  const gap=index&&next?Math.min(beatMs,next.time-chart.notes[index-1].time):beatMs
+  const progress=1-Math.max(0,Math.min(1,dt/gap))
+  const tint=next?tones[names.indexOf(next.direction)]:'#ffebc1'
+  const ready=Math.abs(dt)<=chart.windowsMs[1]
+  const focus=ready?tint:'#f8f6ff'
+  box(130,398,100,48,'#292644dd',focus)
+  rect(139,421,82,2,'#bdb9db90')
+  for(const side of [-1,1]){
+   c.save();c.translate(180,422);c.scale(side,1)
+   rect(56,-4,77,8,'#393354');rect(56,-1,77,2,'#8e89ae')
+   rect(133-77*progress,-2,77*progress,4,tint)
+   const x=133-77*progress
+   poly([[x-5,0],[x+2,-6],[x+6,-6],[x,0],[x+6,6],[x+2,6]],focus)
+   poly([[49,0],[58,-8],[58,8]],focus)
+   c.restore()
   }
-  if(delta!==null&&t-last>=0&&t-last<410&&!auto)
+  if(delta!==null&&Math.abs(delta)>35&&t-last>=0&&t-last<410&&!auto)
     banner(delta===0?'正中':(delta>0?'晚 ':'早 ')+Math.abs(delta)+' ms',180,473,14)
  }
  if(live)for(let i=chart.notes.length-1;i>=index;i--){
  const n=chart.notes[i],u=1-(n.time-t)/(chart.previewMs||2000);if(u<0)continue
- const size=hard?.46+.42*u:.48+.52*u,y=422+238*(u-1)+4*size,id=names.indexOf(n.direction)
- if(notes)notes.draw(c,id,180,y,size,colors[id])
+ const size=.77+.23*Math.min(1,u),y=422+238*(u-1),id=names.indexOf(n.direction)
+ c.globalAlpha=(.78+.22*smooth(u))*smooth(u/.10)
+ if(notes)notes.draw(c,id,180,y,size,tones[id])
+ c.globalAlpha=1
  }
  if(!live&&notes&&!power){
   rect(17,235,326,111,'#45336bf0')
   rect(20,238,320,105,'#665298')
   banner('‹   '+notes.title+'   ›',180,261,17,'#ffefab')
-  for(let id=1;id<=4;id++)notes.draw(c,id,66+(id-1)*76,309,.77,colors[id])
-  banner('轻点切换音符主题',180,332,12)
+  for(let id=1;id<=4;id++)notes.draw(c,id,66+(id-1)*76,294,.77,tones[id])
+  banner('箭头对准框中心时滑动  ·  点此换主题',180,332,12)
  }
  const cycle=beat+.5*(distance(first)+distance(second))
  cat.pace(intensity,cycle,charge,launch)
@@ -431,7 +475,15 @@ function draw(t,live){
   const ease=z=>1-(1-Math.min(z,1))**3
   // Keep the middle of the incoming lane clear, even on a late hit.
   c.save()
-  if(age<155){
+  if(live&&age<145){
+   const f=age/145
+   c.globalAlpha=(1-f)**1.4
+   for(const side of [-1,1]){
+    const x=180+side*(61+67*ease(f))
+    spark(x,422,13-5*f,gold);spark(x,422,8-4*f,white)
+    if(plus)spark(x+side*9,410-7*f,5,ink)
+   }
+  }else if(!live&&age<155){
    const q=age/155,spread=ease(q),flash=Math.max(0,1-age/68)
    c.globalAlpha=1-q
    for(const side of [-1,1]){
@@ -478,10 +530,10 @@ function draw(t,live){
   }
   c.restore()
   c.save()
-  const zoom=.94+.25*ease(age/33)-.19*ease(Math.max(0,age-33)/82)
+  const zoom=live?1+.055*(1-ease(age/115)):.94+.25*ease(age/33)-.19*ease(Math.max(0,age-33)/82)
   c.translate(180,145-11*p);c.scale(zoom,zoom)
   c.globalAlpha=Math.min(1,(1-p)*4)
-  const size=plus?26:24
+  const size=live?21:plus?26:24
   banner(grade,0,2,size,'#dc792d')
   const fill=c.createLinearGradient(0,-22,0,0)
   fill.addColorStop(0,white);fill.addColorStop(.46,'#fffaaf');fill.addColorStop(1,gold)
@@ -640,7 +692,7 @@ function collectionEffects(c){
   juice:['#ffae19','#467aff','#ae48ed','#ff5576']
  }
  function add(t,id,grade,kind,offset){
-  const count={GOOD:3,GREAT:5,PERFECT:8,'PERFECT+':12}[grade]
+  const count={GOOD:2,GREAT:3,PERFECT:4,'PERFECT+':6}[grade]
   if(!count||id<1||id>4)return
   if(active.length>=3)active.shift()
   active.push({t,id,count,juice:kind==='juice',offset})
@@ -651,9 +703,9 @@ function collectionEffects(c){
   return [start+(X-start)*s+side*bend*r,base+(Y-base)*s+Math.sin(v*2*Math.PI)*-8]
  }
  function paint(batch,age,X,Y){
-  const {count,id,juice,offset}=batch,plus=count===12
+  const {count,id,juice,offset}=batch,plus=count===6
   const tint=juice?styles.juice[id-1]:styles.sugar[id%4]
-  const start=160-offset*.005,base=393+offset*.11
+  const start=180,base=460
   c.save()
   if(age<178){
    const s=age/178
@@ -661,7 +713,7 @@ function collectionEffects(c){
    for(let i=0;i<count;i++){
     const side=i%2?1:-1,d=(i*7%11)/10
     const x=start+side*(16+s*(40+54*d)),y=base+24*s+40*s*s-36*d*Math.sin(Math.PI*s)
-    if(y<405&&Math.abs(x-180)<43)continue
+    if(y<454&&Math.abs(x-180)<58)continue
     c.save();c.translate(x,y);c.rotate(side*(s*4+d))
     c.fillStyle=juice?tint:styles.sugar[i%5]
     if(juice){
@@ -713,7 +765,7 @@ function collectionEffects(c){
    c.beginPath();c.ellipse(X,Y,8+f*24,8+f*24,0,0,7)
    c.strokeStyle=plus?'#fff590':tint;c.lineWidth=2;c.stroke()
    c.translate(X,Y)
-   const radius=(plus?19:count>=8?15:10)*power
+   const radius=(plus?19:count>=4?15:10)*power
    for(let k=0;k<2;k++){
     c.beginPath()
     for(let j=0;j<10;j++){
