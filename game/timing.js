@@ -111,7 +111,7 @@ function gestureTime(finger,t,d){
 function startSwipe(x,y,t){
  return {x,y,t,last:t,dir:null,px:x,py:y,pending:false}
 }
-function trackSwipe(f,x,y,t){
+function trackSwipe(f,x,y,t,linked=false){
  const gap=t-f.last
  // A slow, consistent turn can be confirmed by multiple samples.
  // One isolated twitch still requires the full distance.
@@ -143,7 +143,10 @@ function trackSwipe(f,x,y,t){
  if(d<1.45){f.pending=false;f.t=t;return}
  f.pending=true
  const sustained=f.samples>=4&&t-f.onset>=40&&d>=(f.samples>=10?2.12:f.samples>=6?2.65:3.1)&&d>2*Math.min(ax,ay)
- if(d<8&&!sustained)return
+ // During a held trace, accept a clean two-sample corner earlier.
+ // Infer the turn exclusively from motion, never from the chart direction.
+ const corner=linked&&f.dir&&f.samples>=2&&cross>=5&&cross>=Math.abs(along)*1.25
+ if(d<8&&!sustained&&!corner)return
  if(d<1.16*Math.min(ax,ay)){
   // Roll the local origin forward instead of dropping a diagonal segment.
   f.x=x-dx*6/d;f.y=y-dy*6/d;f.t=t;return

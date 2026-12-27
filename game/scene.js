@@ -5,6 +5,22 @@ let delta=null,hit=0,last=-999,index=0,auto=true,grade='',touch=null
 const pickup=collectionEffects(c)
 let trailTime=-Infinity,follow=0,tail=0
 const hard=chart.difficulty==='hard',windowMs=(chart.windowsMs||[])[3]||180
+// Consecutive eighth notes form a single trace, with independent scoring per turn.
+const links=[],trace={count:0,best:0,complete:0,at:-Infinity}
+if(hard)for(let i=0;i<chart.notes.length;i++){
+ const start=i
+ while(i+1<chart.notes.length&&chart.notes[i+1].time-chart.notes[i].time<300)i++
+ if(i-start>=2)for(let j=start;j<=i;j++)links[j]={start,end:i}
+}
+function traceHit(t,finger){
+ const group=links[index]
+ if(!group||(!auto&&!finger)){trace.count=0;return}
+ trace.count=index===group.start?1:trace.count+1
+ trace.best=Math.max(trace.best,trace.count)
+ if(index===group.end&&trace.count===group.end-group.start+1){
+  trace.complete++;trace.at=t
+ }
+}
 const beatMs=60000/(chart.bpm||110), duration=16*beatMs
 const rules={'PERFECT+':[1000,12],PERFECT:[950,10],GREAT:[750,8],GOOD:[500,5]}
 const blank=()=>({items:[0,0,0,0],score:0,energy:0,end:-1,bursts:0,bonus:0,total:0})
@@ -139,7 +155,7 @@ function clearRush(){
  cueIndex=0
  if(sound&&sound.stopRush)sound.stopRush()
 }
-function reset(a){trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;parcels.length=0;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
+function reset(a){trace.count=trace.best=trace.complete=0;trace.at=-Infinity;trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;parcels.length=0;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
  while(!finished&&cueIndex<cues.length&&t>=cues[cueIndex][0]){
   const [stamp,name]=cues[cueIndex++],late=t-stamp
@@ -150,12 +166,13 @@ function update(t){
  const n=chart.notes[index]
  if(t<n.time+(auto?0:windowMs+1+(touch&&touch.pending&&t-touch.last<48&&t-touch.t<185?90:0)))break
  if(auto)award(n.direction,index%2?'PERFECT+':'PERFECT',n.time)
- if(!auto){chain=0;previousPerfect=-Infinity}
+ if(auto)traceHit(n.time)
+ else{trace.count=0;chain=0;previousPerfect=-Infinity}
  trigger(auto?n.direction:'MISS',auto?n.time:t,auto?(index%2?'PERFECT+':'PERFECT'):'MISS')
  index++
  }
 }
-function input(dir,t,live){
+function input(dir,t,live,finger=false){
  if(panel)return
  if(!live)return trigger(dir,t)
  if(auto)return
@@ -165,18 +182,20 @@ function input(dir,t,live){
  if(dir!==n.direction)return
  const error=Math.abs(n.time-t)
  const g=['PERFECT+','PERFECT','GREAT','GOOD'][chart.windowsMs.findIndex(w=>error<=w)]
+ traceHit(t,finger)
  award(dir,g,n.time)
  if(g==="PERFECT"||g==="PERFECT+")buzz(t,false)
  else chain=0
  trigger(dir,t,g,t-n.time)
  index++
 }
-function down(x,y,t){touch=swipeTools.startSwipe(x,y,t)}
-function release(){touch=null}
+function down(x,y,t){trace.count=0;touch=swipeTools.startSwipe(x,y,t)}
+function release(){touch=null;trace.count=0}
 function move(x,y,t,live){
  if(!touch)return
- const hit=swipeTools.trackSwipe(touch,x,y,t)
- if(hit)input(hit.dir,hit.at,live)
+ const linked=live&&links[index]&&index>links[index].start&&trace.count>0
+ const hit=swipeTools.trackSwipe(touch,x,y,t,linked)
+ if(hit)input(hit.dir,hit.at,live,true)
 }
 function draw(t,live){
  t=Math.max(0,t)
@@ -600,7 +619,7 @@ function draw(t,live){
   const next=chart.notes[index]
   if(next){
    const q=(next.time-t)/(hard&&index>0?Math.min(beatMs,next.time-chart.notes[index-1].time):beatMs)
-   if(q>=0&&q<1){
+   if(!links[index]&&q>=0&&q<1){
     const tint=colors[names.indexOf(next.direction)]
     for(const side of [-1,1]){
      const x=180+side*(48+96*q)
@@ -609,11 +628,57 @@ function draw(t,live){
     }
    }
   }
-  if(delta!==null&&Math.abs(delta)>35&&t-last>=0&&t-last<410&&!auto)
+  if(!links[index]&&t-trace.at>350&&delta!==null&&Math.abs(delta)>35&&t-last>=0&&t-last<410&&!auto)
     banner(delta===0?'正中':(delta>0?'晚 ':'早 ')+Math.abs(delta)+' ms',180,473,14)
  }
  const active=chart.notes[index],following=chart.notes[index+1]
  const overdue=live&&!auto&&following&&following.time-active.time<300?smooth((t-active.time-38)/77):0
+ // The rail shares the exact note projection. Its moving endpoint marks the turn.
+ if(live&&hard){
+  const rail=urban?'#69fff1':'#fff79f',outline=urban?'#10213b':'#443878'
+  const pos=i=>lineY+238*(t-chart.notes[i].time)/chart.previewMs
+  const group=links[index]
+  c.save();c.lineCap='round';c.lineJoin='round'
+  function segment(a,b,x=126){
+   for(const w of [7,3]){
+    c.strokeStyle=w===7?outline:rail;c.lineWidth=w
+    c.beginPath();c.moveTo(x,a);c.lineTo(x,b);c.stroke()
+   }
+  }
+  for(let i=index;i<chart.notes.length&&pos(i)>=lineY-238;i++){
+   const g=links[i];if(!g)continue
+   const y=pos(i)
+   c.globalAlpha=smooth((y-lineY+238)/32)*(i<=index+1?1:.64)
+   if(i>index&&i>g.start)segment(pos(i-1),y)
+   if(i===index&&i>g.start&&trace.count&&y<lineY)segment(lineY,y)
+   for(const r of [7,4.5]){
+    c.fillStyle=r===7?outline:rail;c.beginPath();c.arc(126,y,r,0,Math.PI*2);c.fill()
+   }
+  }
+  c.globalAlpha=1
+  if(group&&active.time-t<510){
+   const q=Math.min(1,Math.max(0,(active.time-t)/234))
+   const length=group.end-group.start+1
+   const hint=index===group.start?'连滑 ×'+length:trace.count?'连滑 '+trace.count+'/'+length:'接着滑'
+   banner(hint,79,lineY-13,13,rail)
+   if(index<group.end){
+    const y=pos(index+1)
+    banner('下拍',251,y+5,13,rail)
+   }
+   for(const side of [-1,1]){
+    const x=180+side*(45+25*q)
+    for(const pad of [3,0]){
+     const w=8+pad
+     poly([[x-side*pad,lineY],[x+side*w,lineY-w],[x+side*w,lineY+w]],pad?outline:rail)
+    }
+   }
+  }
+  if(t>=trace.at&&t-trace.at<350){
+   c.globalAlpha=1-smooth((t-trace.at-145)/205)
+   banner('连滑完成',180,464,15,rail)
+  }
+  c.restore()
+ }
  if(live)for(let i=chart.notes.length-1;i>=index;i--){
  const n=chart.notes[i],u=1-(n.time-t)/(chart.previewMs||2000);if(u<0)continue
  const size=.77+.23*Math.min(1,u),y=lineY+238*(u-1),id=names.indexOf(n.direction)
@@ -623,7 +688,7 @@ function draw(t,live){
  const handoff=index===0?1:Math.max(smooth((t-last)/76),smooth(1-(chart.notes[index].time-t)/155))
  const focus=rank===0?handoff*(1-overdue):rank===1?overdue*.4:0
  const tier=r=>r===0?1:r===1 ? .79 : r===2 ? (urban ? .68 : .62) : (urban ? .58 : .49)
- const opacity=tier(rank+1)+(tier(rank)-tier(rank+1))*handoff
+ const opacity=links[index]&&links[i]&&links[i].start===links[index].start&&rank===1 ? .93:tier(rank+1)+(tier(rank)-tier(rank+1))*handoff
  c.globalAlpha=opacity*smooth(u/.12)*(rank===0?1-.68*overdue:rank===1?1+.1*overdue:1)
  if(notes)notes.draw(c,id,180,y,size,urban?cityTones[id]:tones[id],focus,urban&&live&&!cityFX)
  c.globalAlpha=1
@@ -632,7 +697,7 @@ function draw(t,live){
   box(17,235,326,111,'#665298','#45336b')
   banner('‹   '+notes.title+'   ›',180,261,17,'#ffefab')
   for(let id=1;id<=4;id++)notes.draw(c,id,66+(id-1)*76,294,.77,urban?cityTones[id]:tones[id])
-  banner('音符中心到线时滑动  ·  点此换主题',180,332,12)
+  banner(hard?'连线时按住，箭头中心到线转向 · 点此换主题':'音符中心到线时滑动  ·  点此换主题',180,332,12)
  }
  const cycle=beat+.5*(distance(first)+distance(second))
  cat.pace(intensity,cycle,charge,launch)
@@ -951,7 +1016,7 @@ function draw(t,live){
    banner('×'+counts[i],x,306,14)
   }
   if(result){
-   banner(run.score+' 分',180,355,23,'#ffef9e')
+   banner(run.score+' 分'+(hard?'   ·   连滑完成 '+trace.complete+' 组':''),180,355,hard?17:23,'#ffef9e')
    banner('星光共鸣 '+run.bursts+' 次   ·   额外 +'+run.bonus+' 分',180,381,14)
    banner(auto?'自动演示不计入背包':saved?'已存入本机背包':'无法写入本机，请检查存储空间',180,407,13)
   }else{
@@ -964,7 +1029,7 @@ function draw(t,live){
  }
 
 }
-return {finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
+return {finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
 }
 if(typeof module!=='undefined')module.exports=scene
 

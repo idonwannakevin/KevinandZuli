@@ -1,15 +1,16 @@
 <!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>霓虹跃迁 · 云团</title>
 <style>*{box-sizing:border-box}body{background:linear-gradient(#def3ff,#fff1e3 65%,#eee6ff);min-height:100vh;color:#3e335f;margin:0;text-align:center;font:14px system-ui}main{margin:10px auto;width:min(96vw,410px)}canvas{height:min(66dvh,162vw);border-radius:20px;touch-action:none;box-shadow:0 8px 28px #44337722;outline:4px solid white}nav{display:flex;gap:5px;margin:9px 0}button,a{flex:1;border:none;background:white;color:inherit;font:bold 14px system-ui;padding:10px 0;border-radius:10px;cursor:pointer}button:hover,button:active{background:#d6c6ff}nav+nav button:first-child{background:#534295;color:white}a{color:#574090}p{margin:7px;font-size:12px}body{background:#08091b;color:#bccfd9}canvas{outline:1px solid #31677e;box-shadow:none}button,a,nav+nav button:first-child{background:#171739;color:#b6fbf7}button:hover,button:active{background:#304d60}small a{padding:3px 6px}</style>
 <main><canvas width=720 height=1280></canvas>
+<nav><button style="background:#79f4e3;color:#121330" onclick="shortRun(false)">连滑试打 · 5 秒</button><button onclick="shortRun(true)">看连滑示范</button></nav>
 <nav><button data-d=LEFT>← 左闪</button><button data-d=UP>↑ 跳跃</button><button data-d=DOWN>↓ 滑铲</button><button data-d=RIGHT>→ 右闪</button><button data-d=MISS>失误</button></nav>
-<nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip?v=31">下载源码</a></nav>
+<nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip?v=32">下载源码</a></nav>
 <nav><button onclick="previewHit(false)">PERFECT</button><button onclick="previewHit(true)">PERFECT+</button><button onclick="this.textContent=sound.toggle()?'音效 · 开':'音效 · 关'">音效 · 开</button></nav>
-<p id=tip>手动试拍 · 按住小幅画圈，音符中心到线时转向。滑错可立即改向。</p>
+<p id=tip>看到连线就按住，箭头中心到线时转向。首组从左滑开始。</p>
 <small>happy tune · syncopika · CC BY 3.0 · <a href="说明.txt">署名与说明</a></small></main>
-<script src=timing.js?v=31></script><script src=themes.js?v=31></script><script src=sound.js?v=31></script><script src=cat.js?v=31></script><script src=scene.js?v=31></script><script>
+<script src=timing.js?v=32></script><script src=themes.js?v=32></script><script src=sound.js?v=32></script><script src=cat.js?v=32></script><script src=scene.js?v=32></script><script>
 const cv=document.querySelector('canvas'),img=new Image(),music=new Audio()
-const nightSkin=new Image();nightSkin.src="cat-night.png?v=31"
-const city=new Image();city.src="city.jpg?v=31"
+const nightSkin=new Image();nightSkin.src="cat-night.png?v=32"
+const city=new Image();city.src="city.jpg?v=32"
 const bg=new Image();bg.src='day.jpg'
 const night=new Image();night.src='night.jpg'
 const sound=createSound(null,music)
@@ -21,21 +22,34 @@ function previewHit(plus){
  if(live)stopDemo()
  s.trigger(['UP','LEFT','DOWN','RIGHT'][demoIndex++%4],time(),plus?'PERFECT+':'PERFECT')
 }
-function time(){return live?sync.time():performance.now()}
-function start(auto){if(!s)return;sync.cancel();music.currentTime=0;sync.reset();s.reset(auto);live=true;music.play().catch(()=>{stopDemo();tip.textContent='音频加载失败，请重新点击'})}
-function stopDemo(){sync?.cancel();music.pause();live=false;s.reset(false)}
-music.onended=()=>{if(live){live=false;s.finish()}}
+let excerpt=false,showcase=false
+function shortRun(auto){
+ if(!s)return
+ stopDemo();select(2,true);showcase=auto;start(auto,true)
+ tip.textContent='按住不抬手 · 第一组 ← ↓ → ↑ ← ↓ →　第二组 ↑ → ↓ ← ↑ → ↓'
+}
+function time(){return live?sync.time()+(excerpt?51100:0):performance.now()}
+function start(auto,short=false){if(!s)return;if(excerpt&&!short)stopDemo();sync.cancel();music.currentTime=0;sync.reset();s.reset(auto);live=true;music.play().catch(()=>{stopDemo();tip.textContent='音频加载失败，请重新点击'})}
+function stopDemo(){sync?.cancel();music.pause();live=false;if(excerpt)select(2);s.reset(false);tip.textContent="看到连线就按住，箭头中心到线时转向。"}
+music.onended=()=>{
+ if(!live)return
+ if(excerpt){
+  const r=s.stats();stopDemo()
+  tip.textContent=showcase?'示范结束 · 点「连滑试打」亲自试一遍':'命中 '+r.total+'/14　完整连滑 '+r.linked+'/2　最长 '+r.longest+' 连 · 可再次试打'
+ }else{live=false;s.finish()}
+}
 function frame(){if(sync.active()){sync.draw();requestAnimationFrame(frame);return}const t=time();if(live)s.update(t);s.draw(t,live);requestAnimationFrame(frame)}
 let maps,slot=0
-function select(i){
+function select(i,short=false){
+ excerpt=short
  slot=i
- const map=maps[i]
- music.src=map.audio+'?v=31'
+ const map=short?{...maps[2],audio:'trace.mp3',notes:maps[2].notes.filter(n=>n.time>=52500&&n.time<56250)}:maps[i]
+ music.src=map.audio+'?v=32'
  sync=timing(cv,()=>music.currentTime*1000,()=>performance.now(),map.bpm,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},()=>{music.currentTime=0;music.play().catch(()=>{sync.cancel();tip.textContent='音乐加载失败，请重试'})},()=>music.pause());notes=notes||createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img,map.bpm,nightSkin),bg,sound,notes,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},night,city);}
 img.onload=async()=>{
- maps=await Promise.all(['neon.json','normal.json','hard.json'].map(file=>fetch(file+'?v=31').then(r=>r.json())))
+ maps=await Promise.all(['neon.json','normal.json','hard.json'].map(file=>fetch(file+'?v=32').then(r=>r.json())))
  select(2);frame()
-};img.src='cat.png?v=31'
+};img.src='cat.png?v=32'
 document.querySelectorAll('[data-d]').forEach(b=>b.onpointerdown=e=>{if(sync?.active())return;if(b.dataset.d==='MISS'&&live)return;s?.input(b.dataset.d,time(),live)})
 onkeydown=e=>{if(!sync?.active()&&!e.repeat&&e.key.startsWith('Arrow')){e.preventDefault();s?.input(e.key.slice(5).toUpperCase(),time(),live)}}
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{
