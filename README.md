@@ -15,4 +15,4 @@
 
 [版本索引](HISTORY.md)记录 53 个快照。可下载仓库并打开 History.html 逐页查看。完整克隆后，使用 Git 和 Python 3.9 以上版本运行 `python preview.py`，打开 http://127.0.0.1:8765/ 逐版试玩。仅下载 GitHub 源码 ZIP 无法使用 Git 历史回放。
 
-这些原型由 GPT / Codex 辅助开发，提交按历史压缩包重建，时间为归档时间。V12 缺少完整快照。v52 是曾撤回的实验，v51-restored 恢复了 v51。原有 v1.3.0 标签独立保留。使用 `git diff main origin/develop -- game` 比较两种预览。
+这些原型由 deepseek 辅助开发，提交按历史压缩包重建，时间为归档时间。V12 缺少完整快照。v52 是曾撤回的实验，v51-restored 恢复了 v51。原有 v1.3.0 标签独立保留。使用 `git diff main origin/develop -- game` 比较两种预览。
