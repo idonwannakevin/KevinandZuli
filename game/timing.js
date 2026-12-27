@@ -2,17 +2,27 @@
 function timing(canvas,read,now,bpm,storage,play,stop){
  const key='cloudcat.sync.v1',beat=60000/bpm
  let offset=0,mode='',samples=[],finger=null,proposal=null,reason='',persist=true
- let last=0,stamp=0,value=0
+ let last=0,stamp=0,value=0,anchor=0
  try{offset=Math.max(-240,Math.min(240,Number(storage.get(key))||0))}catch(e){}
- function reset(){stamp=now();last=value=0;finger=null}
+ function reset(){stamp=now();last=value=anchor=0;finger=null}
  function raw(){
   const n=now(),position=read()
+  if(!Number.isFinite(position)||position<0)return value
+  const elapsed=Math.max(0,n-stamp)
   if(position!==last){
+   // Interpolate between audio reports. Follow large discontinuities immediately.
+   const predicted=anchor+elapsed,drift=position-predicted
+   anchor=!last||elapsed>120||Math.abs(drift)>32?position:
+    predicted+drift*(1-Math.pow(.5,elapsed/36))
    stamp=n;last=position
   }
-  // Interpolate coarse media timestamps, freeze if playback stalls.
-  value=Math.max(value,position+(position>0?Math.min(100,n-stamp):0))
+  // No wall-clock progression before audio starts or during prolonged stalls.
+  value=Math.max(value,anchor+(last>0?Math.min(100,Math.max(0,n-stamp)):0))
   return value
+ }
+ // Only trust platform timestamps when the clock origin and units match.
+ function sampleTime(age=0){
+  return raw()-(Number.isFinite(age)&&age>=0&&age<=80?age:0)
  }
  function save(v){
   offset=Math.max(-240,Math.min(240,Math.round(v)))
@@ -40,9 +50,9 @@ function timing(canvas,read,now,bpm,storage,play,stop){
    }else if(y>=470&&y<=550)mode='ready'
   }
  }
- function move(x,y){
+ function move(x,y,age){
   if(!finger||mode!=='listen')return
-  const hit=trackSwipe(finger,x,y,raw())
+  const hit=trackSwipe(finger,x,y,sampleTime(age))
   if(!hit)return
   const at=hit.at
   const i=Math.round(at/beat)
@@ -102,7 +112,7 @@ function timing(canvas,read,now,bpm,storage,play,stop){
   }
   c.restore()
  }
- return {reset,time:()=>raw()-offset,open(){mode='ready'},active:()=>!!mode,draw,pointer,move,release(){finger=null},cancel,offset:()=>offset}
+ return {reset,time:age=>sampleTime(age)-offset,open(){mode='ready'},active:()=>!!mode,draw,pointer,move,release(){finger=null},cancel,offset:()=>offset}
 }
 function gestureTime(finger,t,d){
  return Number.isFinite(finger.t)?t-Math.min(55,Math.max(0,t-finger.t))*(1-4/d):t
@@ -153,7 +163,9 @@ function trackSwipe(f,x,y,t,linked=false){
  }
  const dir=ax>ay?(dx>0?'RIGHT':'LEFT'):(dy>0?'DOWN':'UP')
  if(d<8&&dir!==f.axis)return
- const at=sustained&&d<8&&dir===f.axis?Math.max(f.onset,t-90):gestureTime(f,t,d)
+ // Confirm direction using the full distance, then timestamp the first
+ // coherent sample. A single fast flick cannot precede its own first sample.
+ const at=dir===f.axis?Math.max(f.onset,t-90):gestureTime(f,t,d)
  f.x=x;f.y=y;f.t=t;f.pending=false
  if(dir===f.dir)return
  f.dir=dir

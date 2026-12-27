@@ -20,7 +20,11 @@ sync=require('./timing.js').timing(canvas,()=>audio.currentTime*1000,()=>Date.no
 let live=false,ready=false
 const practiceStart=Date.now()
 select(2)
-function time(){return live?sync.time():Date.now()-practiceStart}
+function ageOf(e){
+ const stamp=e&&e.timeStamp
+ return stamp>1e12?Date.now()-stamp:0
+}
+function time(e){return live?sync.time(ageOf(e)):Date.now()-practiceStart}
 function point(e){let p=e.touches[0];return [360*p.clientX/info.windowWidth,640*p.clientY/info.windowHeight]}
 wx.onTouchStart(e=>{if(!ready||e.touches.length!==1)return
  sound.unlock()
@@ -36,12 +40,12 @@ wx.onTouchStart(e=>{if(!ready||e.touches.length!==1)return
  if(!live&&s.idle(time())&&y>130&&y<171&&x>109&&x<251){enabled=sound.toggle();return}
  if(!live&&s.idle(time())&&y>79&&y<121&&x>=129&&x<=231){sync.open();return}
  if(!live&&y>=80&&y<125&&s.canStart(time())){s.reset(x<180);sync.reset();audio.seek(0);audio.play();live=true;return}
- s.down(x,y,time())
+ s.down(x,y,time(e))
 })
 function releaseFinger(){if(ready){s.release();sync.release()}}
 wx.onTouchEnd(releaseFinger)
 wx.onTouchCancel(releaseFinger)
-wx.onTouchMove(e=>{if(e.touches.length!==1)return;if(sync.active())return sync.move(...point(e));if(ready)s.move(...point(e),time(),live)})
+wx.onTouchMove(e=>{if(e.touches.length!==1)return;if(sync.active())return sync.move(...point(e),ageOf(e));if(ready)s.move(...point(e),time(e),live)})
 function finish(){sync.cancel();live=false;s.reset(false)}
 audio.onEnded(()=>{if(live){live=false;s.finish()}});audio.onError(finish);wx.onHide(()=>{audio.stop();finish()})
 img.onload=()=>{ready=true;function frame(){

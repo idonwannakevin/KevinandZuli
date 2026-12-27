@@ -36,6 +36,13 @@ function traceHit(t,finger){
 }
 const beatMs=60000/(chart.bpm||110), duration=16*beatMs
 const rules={'PERFECT+':[1000,12],PERFECT:[950,10],GREAT:[750,8],GOOD:[500,5]}
+const errors=[]
+function precision(){
+ const a=errors.slice().sort((x,y)=>x-y),n=a.length
+ if(!n)return ''
+ const mid=Math.round((a[n>>1]+a[(n-1)>>1])/2)
+ return 'P+ '+a.filter(v=>Math.abs(v)<=chart.windowsMs[0]).length+'/'+n+' 命中  ·  中位'+(mid===0?'正中':(mid>0?'晚 ':'早 ')+Math.abs(mid)+' ms')
+}
 const blank=()=>({items:[0,0,0,0],score:0,energy:0,end:-1,bursts:0,bonus:0,total:0})
 let bag=[],run=blank(),panel='',saved=true,finished=false,previewEnd=-1
 const key=()=>'cloudcat.bag.v1.'+(notes?notes.id:'sweets')
@@ -157,7 +164,7 @@ function trigger(name,t,g='',offset=0){delta=auto||!g||name==='MISS'?null:Math.r
  }
  if(sound&&g)sound.play(g)}
 // Use the visual drop markers and the same calibrated transport as the notes.
-const neon=chart.audio==='neon.mp3'
+const neon=chart.audio==='neon.mp3'||chart.audio==='trace.mp3'
 const first=neon?32:16,second=neon?96:80
 const cues=[]
 for(const beat of [first,second]){
@@ -168,7 +175,7 @@ function clearRush(){
  cueIndex=0
  if(sound&&sound.stopRush)sound.stopRush()
 }
-function reset(a){trace.count=trace.best=trace.complete=0;trace.at=-Infinity;trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;parcels.length=0;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
+function reset(a){errors.length=0;trace.count=trace.best=trace.complete=0;trace.at=-Infinity;trailTime=-Infinity;chain=0;previousPerfect=lastBuzz=-Infinity;clearRush();run=blank();panel="";finished=false;previewEnd=-1;parcels.length=0;pickup.clear();touch=null;auto=a;index=0;trigger('RUN',0);last=-999}
 function update(t){
  while(!finished&&cueIndex<cues.length&&t>=cues[cueIndex][0]){
   const [stamp,name]=cues[cueIndex++],late=t-stamp
@@ -193,6 +200,7 @@ function input(dir,t,live,finger=false){
  const n=chart.notes[index];if(!n||Math.abs(n.time-t)>windowMs)return
  // Ignore stray turns. A correction still has to land in the original window.
  if(dir!==n.direction)return
+ errors.push(t-n.time)
  const error=Math.abs(n.time-t)
  const g=['PERFECT+','PERFECT','GREAT','GOOD'][chart.windowsMs.findIndex(w=>error<=w)]
  traceHit(t,finger)
@@ -1080,6 +1088,7 @@ function draw(t,live){
   if(result){
    banner(run.score+' 分'+(hard?'   ·   连滑完成 '+trace.complete+' 组':''),180,355,hard?17:23,'#ffef9e')
    banner('星光共鸣 '+run.bursts+' 次   ·   额外 +'+run.bonus+' 分',180,381,14)
+   if(!auto&&errors.length)banner(precision(),180,503,14)
    banner(auto?'自动演示不计入背包':saved?'已存入本机背包':'无法写入本机，请检查存储空间',180,407,13)
   }else{
    banner('手动完成一首歌，收集物就会入包',180,354,14)
@@ -1091,7 +1100,7 @@ function draw(t,live){
  }
 
 }
-return {finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
+return {precision,finish,menu,canStart:t=>t>=previewEnd,stats:()=>({...run,linked:trace.complete,longest:trace.best,items:run.items.slice()}),idle:t=>!panel&&t>=previewEnd&&t-last>430,input,trigger,down,move,release,draw,reset,update}
 }
 if(typeof module!=='undefined')module.exports=scene
 
