@@ -223,7 +223,7 @@ function menu(x,y,t){
  return false
 }
 function trigger(name,t,g='',offset=0){
- if(battle&&g&&!finished)battle.resolve(index,g,t)
+ if(battle&&g&&!finished)battle.resolve(index,g,t,pickup.anchor(cat.pose(t)))
  delta=auto||!g||name==='MISS'?null:Math.round(offset);const next=chart.notes[index+1]
  if(name!=='MISS'||!g)cat.play(name,t,g&&next?Math.max(180,next.time-t):Infinity)
  hit=names.indexOf(name);last=t;grade=g;if(!urban)pickup.add(t,hit,g,notes&&notes.effect,offset)
@@ -1227,6 +1227,7 @@ function draw(t,live){
   banner('结束预览',180,623,14)
  }
  if(!power)banner(pose.rig>.5&&pose.row===0?"冲刺":label[pose.row],180,622,14)
+ if(battle&&live)battle.effects(c,t,urban&&!cityFX)
  if(battle&&live&&battle.b.mode==='ready')battle.overlay(c,box,text,rect)
  if(panel){
   const result=panel==='result',counts=result?run.items:bag

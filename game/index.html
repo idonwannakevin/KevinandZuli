@@ -3,14 +3,14 @@
 <main><canvas width=720 height=1280></canvas>
 <nav><button style="color:#ffb4db" onclick="fight()">Boss 战</button><button onclick="start(false,false,true)">寻宝</button><button style="background:#79f4e3;color:#121330" onclick="shortRun(false)">连滑试打</button><button onclick="shortRun(true)">连滑示范</button></nav>
 <nav><button data-d=LEFT>← 左闪</button><button data-d=UP>↑ 跳跃</button><button data-d=DOWN>↓ 滑铲</button><button data-d=RIGHT>→ 右闪</button><button data-d=MISS>失误</button></nav>
-<nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip?v=37">下载源码</a></nav>
+<nav><button onclick="start(true)">自动演示</button><button onclick="start(false)">手动试拍</button><button onclick="stopDemo()">自由练习</button><a download href="cloudcat.zip?v=38">下载源码</a></nav>
 <nav><button onclick="previewHit(false)">PERFECT</button><button onclick="previewHit(true)">PERFECT+</button><button onclick="this.textContent=sound.toggle()?'音效 · 开':'音效 · 关'">音效 · 开</button></nav>
 <p id=tip>先看左侧路线，白点到角时按中央箭头转向。</p>
 <small>happy tune · syncopika · CC BY 3.0 · <a href="说明.txt">署名与说明</a></small></main>
-<script src=timing.js?v=37></script><script src=themes.js?v=37></script><script src=sound.js?v=37></script><script src=cat.js?v=37></script><script src=boss.js?v=37></script><script src=scene.js?v=37></script><script>
+<script src=timing.js?v=38></script><script src=themes.js?v=38></script><script src=sound.js?v=38></script><script src=cat.js?v=38></script><script src=boss.js?v=38></script><script src=scene.js?v=38></script><script>
 const cv=document.querySelector('canvas'),img=new Image(),music=new Audio()
-const nightSkin=new Image();nightSkin.src="cat-night.png?v=37"
-const city=new Image();city.src="city.jpg?v=37"
+const nightSkin=new Image();nightSkin.src="cat-night.png?v=38"
+const city=new Image();city.src="city.jpg?v=38"
 const bg=new Image();bg.src='day.jpg'
 const night=new Image();night.src='night.jpg'
 const sound=createSound(null,music)
@@ -52,12 +52,12 @@ function select(i,short=false){
  excerpt=short
  slot=i
  const map=short?{...maps[2],audio:'trace.mp3',notes:maps[2].notes.filter(n=>n.time>=52500&&n.time<56250)}:maps[i]
- music.src=map.audio+'?v=37'
+ music.src=map.audio+'?v=38'
  sync=timing(cv,()=>music.currentTime*1000,()=>performance.now(),map.bpm,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},()=>{music.currentTime=0;music.play().catch(()=>{sync.cancel();tip.textContent='音乐加载失败，请重试'})},()=>music.pause());notes=notes||createNotes(()=>new Image(),map);s=scene(cv,img,map,createCat(img,map.bpm,nightSkin),bg,sound,notes,{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},night,city);}
 img.onload=async()=>{
- maps=await Promise.all(['neon.json','normal.json','hard.json'].map(file=>fetch(file+'?v=37').then(r=>r.json())))
+ maps=await Promise.all(['neon.json','normal.json','hard.json'].map(file=>fetch(file+'?v=38').then(r=>r.json())))
  select(2);frame()
-};img.src='cat.png?v=37'
+};img.src='cat.png?v=38'
 document.querySelectorAll('[data-d]').forEach(b=>b.onpointerdown=e=>{if(sync?.active())return;if(b.dataset.d==='MISS'&&live)return;s?.input(b.dataset.d,time(e),live)})
 onkeydown=e=>{if(!sync?.active()&&!e.repeat&&e.key.startsWith('Arrow')){e.preventDefault();s?.input(e.key.slice(5).toUpperCase(),time(e),live)}}
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{
