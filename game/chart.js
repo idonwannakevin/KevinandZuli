@@ -1,4 +1,5 @@
 module.exports={
+  "noteTheme": "sweets",
   "title": "云团 · 晴空小步",
   "audio": "happy.mp3",
   "credit": "“happy tune” — syncopika • https://opengameart.org/content/happy-tune • CC BY 3.0 https://creativecommons.org/licenses/by/3.0/",

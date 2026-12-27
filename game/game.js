@@ -6,7 +6,8 @@ audio.src='happy.mp3'
 const bg=wx.createImage();bg.src='sky.png'
 const sound=require('./sound.js').createSound(wx)
 let enabled=true
-const s=scene(canvas,img,chart,make(img),bg,sound)
+const notes=require('./themes.js')(()=>wx.createImage(),chart)
+const s=scene(canvas,img,chart,make(img),bg,sound,notes)
 let live=false,ready=false
 const practiceStart=Date.now()
 function time(){return live?audio.currentTime*1000:Date.now()-practiceStart}
@@ -14,6 +15,7 @@ function point(e){let p=e.touches[0];return [360*p.clientX/info.windowWidth,640*
 wx.onTouchStart(e=>{if(!ready)return
  sound.unlock()
  let [x,y]=point(e)
+ if(!live&&y>=235&&y<=346&&x>=17&&x<=343){notes.next();return}
  if(!live&&s.idle(time())&&y>130&&y<171&&x>109&&x<251){enabled=sound.toggle();return}
  if(!live&&y<125){s.reset(x<180);audio.seek(0);audio.play();live=true;return}
  s.down(x,y)

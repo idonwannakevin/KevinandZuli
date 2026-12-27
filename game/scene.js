@@ -1,4 +1,4 @@
-function scene(canvas,img,chart,cat,bg,sound){
+function scene(canvas,img,chart,cat,bg,sound,notes){
 const c=canvas.getContext('2d'),names=['RUN','UP','DOWN','LEFT','RIGHT','MISS'],label=['奔跑','跳跃','滑铲','左闪','右闪','失误'],colors=['#fff','#ffcf55','#55e5fc','#bf9aff','#ff95b4','#fff']
 let hit=0,last=-999,index=0,auto=true,grade='',touch=null
 function trigger(name,t,g=''){cat.play(name,t);hit=names.indexOf(name);last=t;grade=g;if(sound&&g)sound.play(g)}
@@ -64,15 +64,14 @@ function draw(t,live){
  if(live)for(let i=chart.notes.length-1;i>=index;i--){
  const n=chart.notes[i],u=1-(n.time-t)/2000;if(u<0)continue
  const y=422+238*(u-1),w=26+u*54,id=names.indexOf(n.direction)
- c.save();c.translate(180,y);c.scale(w/80,w/80)
- function gem(z,color){poly([[-40+z,-z],[-40+z,-29],[-26,-49+z],[26,-49+z],[40-z,-29],[40-z,-z]],color)}
- gem(0,'#382862');gem(3,colors[id])
- poly([[-36,-6],[-24,-18],[24,-18],[36,-6]],'#55359042')
- poly([[-34,-30],[-24,-44],[24,-44],[18,-39],[-21,-39]],'#ffffffa8')
- rect(-36,-5,72,3,'#fff')
- c.translate(0,-24);c.rotate([0,0,Math.PI,-Math.PI/2,Math.PI/2][id])
- poly([[-18,0],[0,-18],[18,0],[11,7],[6,2],[6,15],[-6,15],[-6,2],[-11,7]],'#302053')
- c.restore()
+ if(notes)notes.draw(c,id,180,y,.48+.52*u,colors[id])
+ }
+ if(!live&&notes){
+  rect(17,235,326,111,'#45336bf0')
+  rect(20,238,320,105,'#665298')
+  banner('‹   '+notes.title+'   ›',180,261,17,'#ffefab')
+  for(let id=1;id<=4;id++)notes.draw(c,id,66+(id-1)*76,309,.77,colors[id])
+  banner('轻点切换音符主题',180,332,12)
  }
  const age=t-last,p=age/430,pose=cat.pose(t),plus=grade==='PERFECT+',perfect=plus||grade==='PERFECT'
  if(p>=0&&p<1&&perfect){

@@ -39,3 +39,9 @@ const cat = require('./cat.js')(image)
 
 云团第 5 版始终朝前，动作特效由 cat.js 根据当前动画时间绘制，切换动作时自动清理。
 第 5 版打击反馈。浏览器下方点 PERFECT 或 PERFECT+ 会退出当前曲目并单独试效果。微信自由练习界面可开关打击音。自动演示交替展示两档，手动试拍按原谱面真实误差判定。sound.js 预合成音色，hit0.wav 至 hit3.wav 用于不支持 Web Audio 的平台回退。
+
+第 6 版 · 地图音符
+自由练习时轻点中间的主题卡片，切换后再选自动演示或手动试拍。本次切换仅作用于当前会话。音符的横条底边与判定线中心重合时滑动。
+地图默认主题由谱面顶层 noteTheme 指定，sweets 为云端甜点，fruit 为缤纷果园。浏览器使用 normal.json，微信使用 chart.js，更新谱面后在项目目录运行下行命令同步。
+node -e "const fs=require('fs');fs.writeFileSync('chart.js','module.exports='+fs.readFileSync('normal.json','utf8'))"
+增加主题时，准备透明 PNG 横排四等格，推荐 384×128，每格 96×128，图案居中，格内留白。顺序依次是上、下、左、右。无需画箭头和压线横条。将 PNG 放入项目目录，在 themes.js 的 themes 数组中追加一项，例如 {id:'ocean',title:'海底世界',file:'ocean.png'}，再将目标地图的 noteTheme 设为 ocean。无需修改 notes 数组或判定。缺图时仍显示箭头与横条。
