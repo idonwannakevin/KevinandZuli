@@ -79,14 +79,14 @@ function createCat(base,bpm=110,nightSkin=null){
   // Two scarf ribbons stream behind the shoulder.
   for(let i=0;i<2;i++){
    const r=[[11,-7],[26,-4+i*6],[36,1+i*6+gust*3],[49-i*5,3+i*8+5*Math.sin(phase-1.6)]]
-   const tone=image===nightSkin?(i?'#427f90':'#5099a2'):(i?'#008da8':'#12dbc9')
+   const tone=image===nightSkin?(i?'#9b2069':'#0486ac'):(i?'#008da8':'#12dbc9')
    line(r,9,ink);line(r,5,tone)
    if(image===nightSkin){
-    line(r.map(([x,y])=>[x,y-2]),1.2,'#99dad2')
+    line(r.map(([x,y])=>[x,y-2]),1.2,'#4cfaf6')
     const [a,b]=r[2], [ex,ey]=r[3]
     for(const f of [.18,.52]){
      const x=a+(ex-a)*f,y=b+(ey-b)*f
-     patch([[x-1,y-2],[x+1,y-2],[x,y+2],[x-2,y+2]],'#a4d6ce')
+     patch([[x-1,y-2],[x+1,y-2],[x,y+2],[x-2,y+2]],'#fff4fc')
     }
    }
    const [tx,ty]=r[3]
@@ -137,7 +137,7 @@ function createCat(base,bpm=110,nightSkin=null){
   c.save()
   if(cyber){
    // Compact counterparts to the cloud map's footfalls, rings and dodge trails.
-   const aqua='#83caca',mist='#a4c6de',ink='#589dad'
+   const aqua='#36fbee',mist='#ff5bae',ink='#527cec'
    const stroke=(color,w,...pts)=>{
     c.strokeStyle=color;c.lineWidth=w;c.beginPath()
     for(const pt of pts)c.lineTo(...pt)
