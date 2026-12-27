@@ -431,30 +431,30 @@ function draw(t,live){
   shade.addColorStop(0,'#29274700');shade.addColorStop(.14,'#29274777')
   shade.addColorStop(.89,'#29274788');shade.addColorStop(1,'#29274700')
   rect(126,166,108,290,shade)
+ }
+ const lineY=422
+ rect(30,lineY-6,300,12,'#514080');rect(30,lineY-4,300,8,'#ef9c60');rect(30,lineY-2,300,4,'#fffedd')
+ for(let x of [30,330]){
+  spark(x,lineY,23,'#473476');spark(x,lineY,19,'#ffbf47');spark(x,lineY,11+pulse*5+accent*4,'#ffffed')
+ }
+ if(live){
   const next=chart.notes[index]
-  const dt=next?next.time-t:Infinity
-  const gap=index&&next?Math.min(beatMs,next.time-chart.notes[index-1].time):beatMs
-  const progress=1-Math.max(0,Math.min(1,dt/gap))
-  const tint=next?tones[names.indexOf(next.direction)]:'#ffebc1'
-  const ready=Math.abs(dt)<=chart.windowsMs[1]
-  const focus=ready?tint:'#f8f6ff'
-  box(130,398,100,48,'#292644dd',focus)
-  rect(139,421,82,2,'#bdb9db90')
-  for(const side of [-1,1]){
-   c.save();c.translate(180,422);c.scale(side,1)
-   rect(56,-4,77,8,'#393354');rect(56,-1,77,2,'#8e89ae')
-   rect(133-77*progress,-2,77*progress,4,tint)
-   const x=133-77*progress
-   poly([[x-5,0],[x+2,-6],[x+6,-6],[x,0],[x+6,6],[x+2,6]],focus)
-   poly([[49,0],[58,-8],[58,8]],focus)
-   c.restore()
+  if(next){
+   const q=(next.time-t)/(hard&&index>0?Math.min(beatMs,next.time-chart.notes[index-1].time):beatMs)
+   if(q>=0&&q<1){
+    const tint=colors[names.indexOf(next.direction)]
+    for(const side of [-1,1]){
+     const x=180+side*(48+96*q)
+     spark(x,lineY,13,tint);spark(x,lineY,7,'#fff')
+    }
+   }
   }
   if(delta!==null&&Math.abs(delta)>35&&t-last>=0&&t-last<410&&!auto)
     banner(delta===0?'正中':(delta>0?'晚 ':'早 ')+Math.abs(delta)+' ms',180,473,14)
  }
  if(live)for(let i=chart.notes.length-1;i>=index;i--){
  const n=chart.notes[i],u=1-(n.time-t)/(chart.previewMs||2000);if(u<0)continue
- const size=.77+.23*Math.min(1,u),y=422+238*(u-1),id=names.indexOf(n.direction)
+ const size=.77+.23*Math.min(1,u),y=lineY+238*(u-1),id=names.indexOf(n.direction)
  // Promote the first unresolved note only. Blend from the previous rank
  // after hits and misses, completing early when a late swipe leaves little time.
  const rank=i-index
@@ -471,7 +471,7 @@ function draw(t,live){
   rect(20,238,320,105,'#665298')
   banner('‹   '+notes.title+'   ›',180,261,17,'#ffefab')
   for(let id=1;id<=4;id++)notes.draw(c,id,66+(id-1)*76,294,.77,tones[id])
-  banner('箭头对准框中心时滑动  ·  点此换主题',180,332,12)
+  banner('音符中心到线时滑动  ·  点此换主题',180,332,12)
  }
  const cycle=beat+.5*(distance(first)+distance(second))
  cat.pace(intensity,cycle,charge,launch)
