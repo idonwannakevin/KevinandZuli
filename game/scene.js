@@ -136,7 +136,13 @@ function draw(t,live){
  const accent=live?outro*(chart.audio==='neon.mp3'&&(Math.floor(beat)===31||Math.floor(beat)===95)?0:kick):0
  // One smooth impulse per kick. No camera movement in breaks without a kick.
  const envelope=phase<.10?smooth(phase/.10):1-smooth((phase-.10)/.68)
- const zoom=1+(camera&&accent>0?outro*envelope*(bar<1?1:.76)*(.011+.019*intensity):0)
+ // The drop follows the song clock even if the player hits early, late or misses.
+ const dropMs=live?t-(beat<second-2?first:second)*beatMs:Infinity
+ const charge=smooth((dropMs/beatMs+1)/.82)*(1-smooth(dropMs/64))
+ const launch=smooth(dropMs/78)*(1-smooth((dropMs-78)/226))
+ const burst=dropMs>=0&&dropMs<320
+ const push=smooth(dropMs/42)*(1-smooth((dropMs-42)/188))
+ const zoom=1+(camera ? .016*push:0)+(camera&&accent>0?outro*envelope*(bar<1?1:.76)*(.011+.019*intensity):0)
  c.save()
  if(zoom!==1){
   c.translate(180,300);c.scale(zoom,zoom);c.translate(-180,-300)
@@ -251,7 +257,7 @@ function draw(t,live){
  // Perspective streaks confined to the margins, with a break at the hit line.
  if(intensity>0){
   c.save()
-  const boost=intensity*(camera?1:.58)
+  const boost=intensity*(camera?1:.58)*(1-.68*charge)
   for(const side of [-1,1]){
    c.save();c.translate(180,176);c.scale(side,1)
    for(let j=0;j<20;j++){
@@ -402,7 +408,7 @@ function draw(t,live){
   banner('轻点切换音符主题',180,332,12)
  }
  const cycle=beat+.5*(distance(first)+distance(second))
- cat.pace(intensity,cycle)
+ cat.pace(intensity,cycle,charge,launch)
  const age=t-last,p=age/430,pose=cat.pose(t),plus=grade==='PERFECT+',perfect=plus||grade==='PERFECT'
  if(p>=0&&p<1&&perfect){
   const ink=colors[hit],gold=plus?'#ffb537':'#ffdc6a',white='#fffdec'
@@ -498,8 +504,51 @@ function draw(t,live){
   }
   c.restore()
  }
+ // The launch effects are below the judgement area. No full-screen flash.
+ if(charge>0||burst){
+  c.save()
+  const tint=power?'#71fcff':'#ffce51'
+  const ring=(x,y,r,h,w,col)=>{
+   c.beginPath();c.ellipse(x,y,r,h,0,0,2*Math.PI)
+   c.strokeStyle=col;c.lineWidth=w;c.stroke()
+  }
+  if(charge>0){
+   const x=180+pose.x,y=592
+   c.globalAlpha=charge*.94
+   ring(x,y,108-77*charge,17-10*charge,4,tint)
+   ring(x,y,108-77*charge,17-10*charge,1.8,'#fff')
+   for(let j=0;j<12;j++){
+    const a=j*Math.PI/6+charge*1.3,r=28+(1-charge)*(80+j%3*25)
+    spark(x+r*Math.cos(a),y-13+r*.32*Math.sin(a),3+4*charge,j%2?tint:'#fff')
+   }
+  }
+  if(burst){
+   const f=dropMs/320,z=1-(1-f)**3
+   c.globalAlpha=(1-f)**1.5
+   ring(180,591,29+170*z,7+34*z,7-5*f,tint)
+   ring(180,591,29+170*z,7+34*z,3-2*f,'#fff')
+   for(const side of [-1,1]){
+    for(let i=0;i<8;i++){
+     const x=side*(78+(i*37)%95),y=-84+(i*41)%148
+     const tail=18+z*79,tip=24+z*136
+     const k=tail/170,h=tip/170
+     const w=(1-f)*(i%2?4:8)
+     c.globalAlpha=1-f*f
+     poly([[180+x*k,588+y*k-w],[180+x*h,588+y*h],[180+x*k,588+y*k+w]],i%2?'#fff':tint)
+     spark(180+x*h,588+y*h,8*(1-f),i%2?tint:'#fff')
+    }
+    // Long tapered peripheral rays, outside the chart column.
+    for(let i=0;i<4;i++){
+     const x=180+side*(91+i*16),y=258+i*22
+     c.globalAlpha=(camera?1:.5)*(1-f)**2
+     poly([[x,y],[x+side*(30+58*z),y+105],[x+side*(22+58*z),y+100]],i%2?tint:'#fff')
+    }
+   }
+  }
+  c.restore()
+ }
  // Alternate short ground trails with the paws. Skip airborne and miss poses.
- if(intensity>0&&pose.row!==1&&pose.row!==5){
+ if(intensity>0&&charge<.5&&pose.row!==1&&pose.row!==5){
   c.save()
   for(const side of [-1,1]){
    const f=(cycle+(side<0?.5:0))%1

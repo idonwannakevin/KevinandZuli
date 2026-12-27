@@ -2,9 +2,9 @@ function createCat(image,bpm=110){
  const stride=60000/bpm
  let action='RUN',start=0
  const clips={RUN:[0,stride],UP:[1,425],DOWN:[2,360],LEFT:[3,325],RIGHT:[4,325],MISS:[5,300]}
- let wind=0,cycle=0,carry=null
+ let wind=0,cycle=0,carry=null,load=0,thrust=0
  const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
- function pace(strength,clock){wind=strength;cycle=clock}
+ function pace(strength,clock,charge=0,launch=0){wind=strength;cycle=clock;load=charge;thrust=launch}
  function play(name,ms){
   const prev=name!=='RUN'&&ms>=start?pose(ms):null
   carry=prev&&wind>0?{jump:prev.jump,slide:prev.slide,bank:prev.bank}:null
@@ -19,19 +19,22 @@ function createCat(image,bpm=110){
   const jump=(row===1?a:0)+(carry?carry.jump*fade:0)
   const slide=(row===2?a:0)+(carry?carry.slide*fade:0)
   const bank=a*((row===4)-(row===3))+(carry?carry.bank*fade:0)
-  const rig=row===5?0:blend
-  return {row,frame:Math.floor(t*8),x:74*bank,y:-46*jump,jump,slide,bank,wind,cycle,rig,
-   packX:64+bank*11+1.6*Math.sin(cycle*2*Math.PI),packY:71+slide*20-jump*3+1.9*Math.cos(cycle*4*Math.PI)}
+  const rig=row===5?blend*load*smooth((t-.3)/.45):blend
+  // Let a slide flow into the crouch without applying its full depth twice.
+  const brace=load*(1-slide)*(1-jump)*(1-.8*Math.abs(bank))
+  const drive=thrust*(1-.9*jump)*(1-.65*slide)
+  return {row,frame:Math.floor(t*8),x:74*bank,y:-46*jump-18*drive,brace,drive,jump,slide,bank,wind,cycle,rig,
+   packX:64+bank*11+1.6*Math.sin(cycle*2*Math.PI),packY:71+16*brace-4*drive+slide*20-jump*3+1.9*Math.cos(cycle*4*Math.PI)}
  }
  // Articulated rear-view sprint. Coordinates are local to the 128px sprite cell.
  function sprint(c,p,ms){
   const ink='#281b49',fur='#fff3d4',shade='#f6bea4',orange='#ff9652'
-  const {jump,slide,bank}=p,w=p.wind,phase=p.cycle*Math.PI*2
+  const {jump,slide,bank,brace,drive}=p,w=p.wind,phase=p.cycle*Math.PI*2
   const swing=Math.sin(phase),gust=Math.sin(phase-.65)
-  const gait=(1-jump)*(1-slide)*(1-.68*Math.abs(bank))
+  const gait=(1-brace)*(1-jump)*(1-slide)*(1-.68*Math.abs(bank))
   const bob=gait*(1.9*Math.cos(2*phase)-1.9)
-  const hip=79+bob+slide*12-jump*3
-  const shoulder=65+bob+slide*20-jump*3
+  const hip=79+9*brace-2*drive+bob+slide*12-jump*3
+  const shoulder=65+16*brace-4*drive+bob+slide*20-jump*3
   const sway=bank*11+gait*1.6*swing
   function line(points,width,color){
    c.beginPath();for(const [x,y] of points)c.lineTo(Math.round(x),Math.round(y))
@@ -57,9 +60,9 @@ function createCat(image,bpm=110){
   line(tail.slice(2,4),12,'#ffda9d');line(tail.slice(5,7),12,'#ffb461');line(tail.slice(7),12,fur)
   for(const side of [-1,1]){
    const step=side*swing*gait,lift=Math.max(0,step)
-   const footX=64+side*(11+lift*5+slide*14+jump*4)-bank*14
+   const footX=64+side*(11+brace*6+lift*5+slide*14+jump*4)-bank*14
    const footY=97-17*lift-13*jump-5*Math.abs(bank)-3*slide+bob*.45
-   limb([[64+side*9,hip-3],[64+side*12-bank*7,hip+5],[footX,footY]],13)
+   limb([[64+side*9,hip-3],[64+side*(12+brace*11)-bank*7,hip+5-brace*7],[footX,footY]],13)
    if(lift+jump>.35||slide>.45){
     line([[footX-2,footY+1],[footX+2,footY+1]],5,'#ee8796')
     for(let i=-1;i<=1;i++){c.fillStyle='#ff9da5';c.fillRect(Math.round(footX)+3*i-1,Math.round(footY)-4,2,2)}
@@ -69,7 +72,7 @@ function createCat(image,bpm=110){
   for(const side of [-1,1]){
    const pump=side*swing*gait
    limb([[64+sway+side*12,shoulder],[64+sway+side*(19+8*jump),shoulder+3],
-    [64+sway+side*(24+12*jump+5*Math.abs(bank))-bank*8,shoulder+6+11*pump-13*jump-7*slide]],11)
+    [64+sway+side*(24+brace*5+drive*6+12*jump+5*Math.abs(bank))-bank*8,shoulder+6+brace*4+drive*10+11*pump-13*jump-7*slide]],11)
   }
   c.save();c.translate(64+sway,shoulder);c.rotate(.19*bank+.035*swing*gait)
   // Two scarf ribbons stream behind the shoulder.
@@ -82,10 +85,10 @@ function createCat(image,bpm=110){
    patch([[tx-2,ty-3],[tx+7,ty+2],[tx,ty+2]],tone)
   }
   // Fold each ear back independently, then mask the original upright tips.
-  c.save();c.translate(0,-7);c.scale(1-.04*w,1-.115*w-.18*slide+.1*jump)
+  c.save();c.translate(0,-7);c.scale(1-.04*w,1-.115*w-.13*brace+.04*drive-.18*slide+.1*jump)
   for(const side of [-1,1]){
    c.save();c.scale(side,1)
-   const tip=34+3*w+side*gust*2,h=-45+9*w+3*Math.sin(phase+side*.6)
+   const tip=34+3*w+side*gust*2,h=-45+9*w+4*brace+5*drive+3*Math.sin(phase+side*.6)
    const ear=[[10,-34],[tip-3,h-2],[tip+1,h],[tip-1,h+9],[27,-14],[17,-19]]
    patch(ear,ink);patch([[15,-32],[tip-1,h+1],[tip-4,h+10],[26,-18]],orange)
    patch([[17,-32],[tip-2,h+1],[tip-7,h+5]],'#ffe59d')
@@ -121,7 +124,7 @@ function createCat(image,bpm=110){
   c.save();c.translate(x,y);c.scale(scale,scale);c.imageSmoothingEnabled=false
   c.fillStyle='#47317d57';c.beginPath();c.ellipse(p.x,0,29+p.y*.26,5,0,0,2*pi);c.fill()
   c.save()
-  if(p.row===0){
+  if(p.row===0&&load<.5){
    // One soft trail per footfall, timed to the running cycle.
    for(let i=0;i<2;i++){
     const phase=((p.rig?cycle:ms/stride)+.5*i)%1,side=i?1:-1
